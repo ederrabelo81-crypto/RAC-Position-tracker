@@ -86,7 +86,7 @@ jobs:
           CRON: ${{ github.event.schedule }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            # Primário e resgate (:00 e :40) do mesmo turno mapeiam para o MESMO
+            # Primário e resgate (:07 e :47) do mesmo turno mapeiam para o MESMO
             # turno/job — a guarda adiante decide se o resgate coleta ou pula.
             case "$CRON" in
               '7 11 * * *'|'47 11 * * *') TURNO="Abertura"   ; JOB_ID="gh_amazon_abertura"   ;;
@@ -281,9 +281,12 @@ jobs:
           RAC_DB_DSN: ${{ secrets.RAC_DB_DSN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          # Mesmo dia do turno que o main.py usaria (vazio → relógio).
+          RAC_DATA: ${{ steps.dia.outputs.data }}
         run: |
           python -m utils.heartbeat --job "${{ steps.params.outputs.job_id }}" \
-            --status FAILED --detail "job Amazon do Actions falhou antes de concluir"
+            --status FAILED --detail "job Amazon do Actions falhou antes de concluir" \
+            ${RAC_DATA:+--data "$RAC_DATA"}
 
       # ── Alerta de falha (Bot API direta, independe do Python que falhou) ────
       - name: Notify collection failure

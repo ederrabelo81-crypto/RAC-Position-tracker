@@ -60,7 +60,7 @@ class TestDataColeta:
         monkeypatch.setenv(ENV_DATA, "2026-12-07")
         assert data_coleta(datetime(2026, 12, 8, 2, 34)) == date(2026, 12, 7)
 
-    @pytest.mark.parametrize("valor", ["", "  ", "07/12/2026", "ontem"])
+    @pytest.mark.parametrize("valor", ["", "  ", "07/12/2026", "ontem", "20261207", "2026-W50-1"])
     def test_env_vazio_ou_invalido_cai_no_relogio(self, monkeypatch, valor):
         monkeypatch.setenv(ENV_DATA, valor)
         assert data_coleta(datetime(2026, 12, 8, 2, 34)) == date(2026, 12, 8)

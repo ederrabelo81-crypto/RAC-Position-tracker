@@ -352,7 +352,7 @@ JOBS: Tuple[JobSpec, ...] = (
     # nem bate ponto como o job errado. Minuto :07, fora do pico do :00.
     JobSpec(
         id="gh_amazon_abertura",
-        nome="Coleta Amazon (buy box PDP) — turno Abertura (08:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Abertura (08:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
         gatilho=".github/workflows/collect_amazon_sellers.yml (cron 11:07 UTC)",
@@ -381,7 +381,7 @@ JOBS: Tuple[JobSpec, ...] = (
     ),
     JobSpec(
         id="gh_amazon_tarde",
-        nome="Coleta Amazon (buy box PDP) — turno Tarde (14:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Tarde (14:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
         gatilho=".github/workflows/collect_amazon_sellers.yml (cron 17:07 UTC)",
@@ -402,7 +402,7 @@ JOBS: Tuple[JobSpec, ...] = (
     ),
     JobSpec(
         id="gh_amazon_fechamento",
-        nome="Coleta Amazon (buy box PDP) — turno Fechamento (20:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Fechamento (20:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
         gatilho=".github/workflows/collect_amazon_sellers.yml (cron 23:07 UTC)",

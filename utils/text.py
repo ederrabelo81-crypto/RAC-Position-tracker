@@ -68,6 +68,10 @@ def data_coleta(agora: Optional[datetime] = None) -> date:
     fixo = os.getenv(ENV_DATA, "").strip()
     if fixo:
         try:
+            # Só AAAA-MM-DD: `date.fromisoformat` também aceita "20261207" e
+            # "2026-W50-1" (Python 3.11+), formas que não são o contrato.
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fixo):
+                raise ValueError(fixo)
             return date.fromisoformat(fixo)
         except ValueError:
             try:
