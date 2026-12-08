@@ -76,7 +76,7 @@ app.py (🏠 Cockpit do Trade + 22 páginas) · seller_app/ (lojista) · pricetr
 |----------|-----------|--------------|
 | **PC coletor Windows** (IP residencial) | Oferta/posição de **todas as plataformas exceto Amazon** + 33 dealers | 08:00 (Abertura), 14:00 (Tarde), 20:00 (Fechamento) |
 | **PC coletor** — estágios pós-coleta | Materialização do `seller_offer_daily` (todo turno) e poda Supabase → Drive (só à noite) | após cada turno |
-| **GitHub Actions** — `collect_amazon_sellers.yml` | **Amazon-only**, abrindo o PDP de cada item para ler a buy box | 08:00 / 14:00 / 20:00 (+ resgate às :40) |
+| **GitHub Actions** — `collect_amazon_sellers.yml` | **Amazon-only**, abrindo o PDP de cada item para ler a buy box | 08:07 / 14:07 / 20:07 (+ resgate às :47) |
 | **GitHub Actions** — `pricetrack_daily.yml` | Import do PriceTrack D-1 (+ subcategoria do produto) e auto-heal | 00:01, 04:20, 05:20 (escada de tentativas) — o cron do Actions chega a atrasar ~7 h |
 | **GitHub Actions** — `clima_daily.yml` | Radar meteorológico (Open-Meteo, 17 cidades) → `clima_diario` | 05:47 |
 | **GitHub Actions** — `pipeline_guard.yml` / `watchdog.yml` | Supervisor de execução / validação de dado | 06:35, 12:35, 22:35 / 20:30 |

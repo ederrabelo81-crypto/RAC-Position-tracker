@@ -10,7 +10,7 @@ Responsabilidades:
 
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -29,6 +29,16 @@ BRT = ZoneInfo("America/Sao_Paulo")
 ENV_TURNO = "RAC_TURNO"
 TURNOS_VALIDOS = ("Abertura", "Tarde", "Fechamento")
 
+#: Env que FIXA o dia (BRT, ``AAAA-MM-DD``) de uma execução — par de
+#: ``RAC_TURNO``. Existe pelo mesmo motivo: em 07/12/2026 o cron do Actions
+#: disparou os turnos Tarde e Fechamento da Amazon 12,5h e 9h atrasados, já
+#: depois da meia-noite, e o run gravou "Tarde"/"Fechamento" (turno cravado)
+#: com a data de 08/12 (relógio). O dia 07/12 ficou sem Tarde e o 08/12
+#: ganhou um SUCCESS falso, que faria a guarda pular o turno real de 08/12.
+#: O workflow calcula o dia previsto a partir do cron
+#: (``utils/cron_schedule.py``) e o crava aqui. Inválido → relógio, com aviso.
+ENV_DATA = "RAC_DATA"
+
 
 def now_brt() -> datetime:
     """
@@ -39,6 +49,36 @@ def now_brt() -> datetime:
     refletem o horário comercial brasileiro, não o do datacenter.
     """
     return datetime.now(BRT).replace(tzinfo=None)
+
+
+def data_coleta(agora: Optional[datetime] = None) -> date:
+    """
+    Dia (BRT) ao qual a coleta pertence.
+
+    ``RAC_DATA`` (ver ``ENV_DATA``) tem precedência sobre o relógio, como
+    ``RAC_TURNO`` em :func:`get_turno`: o agendador é dono do dia, não o
+    horário — potencialmente atrasado — em que o job conseguiu começar.
+
+    Args:
+        agora: Instante de referência (BRT naive). Ausente → ``now_brt()``.
+
+    Returns:
+        A data cravada em ``RAC_DATA``, se válida; senão a data de ``agora``.
+    """
+    fixo = os.getenv(ENV_DATA, "").strip()
+    if fixo:
+        try:
+            return date.fromisoformat(fixo)
+        except ValueError:
+            try:
+                from loguru import logger
+                logger.warning(
+                    f"{ENV_DATA}={fixo!r} não é uma data AAAA-MM-DD — "
+                    "ignorando e usando o relógio."
+                )
+            except Exception:
+                pass
+    return (agora if agora else now_brt()).date()
 
 
 def parse_price_brazil(raw_text: Optional[str]) -> Optional[float]:

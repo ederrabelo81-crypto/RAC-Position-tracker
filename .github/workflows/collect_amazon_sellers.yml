@@ -39,12 +39,12 @@ on:
     # atrasado): a 2ª batida cobre o turno que não disparou. Não é coleta dupla —
     # a guarda (step "Turno já coletado?") pula o resgate quando o run primário
     # já bateu SUCCESS no livro-razão, então quem coleta é sempre um só por turno.
-    - cron: '0 11 * * *'    # 08:00 BRT → Abertura (primário)
-    - cron: '40 11 * * *'   # 08:40 BRT → Abertura (resgate)
-    - cron: '0 17 * * *'    # 14:00 BRT → Tarde (primário)
-    - cron: '40 17 * * *'   # 14:40 BRT → Tarde (resgate)
-    - cron: '0 23 * * *'    # 20:00 BRT → Fechamento (primário)
-    - cron: '40 23 * * *'   # 20:40 BRT → Fechamento (resgate)
+    - cron: '7 11 * * *'    # 08:07 BRT → Abertura (primário)
+    - cron: '47 11 * * *'   # 08:47 BRT → Abertura (resgate)
+    - cron: '7 17 * * *'    # 14:07 BRT → Tarde (primário)
+    - cron: '47 17 * * *'   # 14:47 BRT → Tarde (resgate)
+    - cron: '7 23 * * *'    # 20:07 BRT → Fechamento (primário)
+    - cron: '47 23 * * *'   # 20:47 BRT → Fechamento (resgate)
   workflow_dispatch:
     inputs:
       turno:
@@ -89,9 +89,9 @@ jobs:
             # Primário e resgate (:00 e :40) do mesmo turno mapeiam para o MESMO
             # turno/job — a guarda adiante decide se o resgate coleta ou pula.
             case "$CRON" in
-              '0 11 * * *'|'40 11 * * *') TURNO="Abertura"   ; JOB_ID="gh_amazon_abertura"   ;;
-              '0 17 * * *'|'40 17 * * *') TURNO="Tarde"      ; JOB_ID="gh_amazon_tarde"      ;;
-              '0 23 * * *'|'40 23 * * *') TURNO="Fechamento" ; JOB_ID="gh_amazon_fechamento" ;;
+              '7 11 * * *'|'47 11 * * *') TURNO="Abertura"   ; JOB_ID="gh_amazon_abertura"   ;;
+              '7 17 * * *'|'47 17 * * *') TURNO="Tarde"      ; JOB_ID="gh_amazon_tarde"      ;;
+              '7 23 * * *'|'47 23 * * *') TURNO="Fechamento" ; JOB_ID="gh_amazon_fechamento" ;;
               *)                          TURNO="Fechamento" ; JOB_ID="gh_amazon_fechamento" ;;
             esac
             PAGES="2"
@@ -126,6 +126,25 @@ jobs:
       - name: Install Python dependencies
         run: pip install --upgrade pip && pip install -r requirements.txt
 
+      # ── Dia previsto do turno ──────────────────────────────────────────────
+      # Par do RAC_TURNO: o DIA também vem do cron, não do relógio. Em
+      # 07/12/2026 o Tarde e o Fechamento dispararam 12,5h e 9h atrasados, já
+      # em 08/12 — e foram gravados (e bateram ponto) como 08/12. O 07/12
+      # ficou sem Tarde e a guarda abaixo pularia o Tarde real de 08/12.
+      # Dispatch manual: vazio → relógio (a intenção humana define o dia).
+      - name: Dia previsto do turno
+        id: dia
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -n "$CRON" ]; then
+            DIA=$(python -m utils.cron_schedule "$CRON")
+          else
+            DIA=""
+          fi
+          echo "data=$DIA" >> "$GITHUB_OUTPUT"
+          echo "  Dia previsto: ${DIA:-'(pelo relógio)'} (agora: $(TZ=America/Sao_Paulo date '+%F %H:%M') BRT)"
+
       # ── Guarda de idempotência do resgate ──────────────────────────────────
       # O resgate (:40) e o primário (:00) apontam para o mesmo turno. Se o
       # primário já bateu SUCCESS no livro-razão HOJE, coletar de novo seria
@@ -144,15 +163,18 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           JOB_ID: ${{ steps.params.outputs.job_id }}
+          RAC_DATA: ${{ steps.dia.outputs.data }}
         run: |
           python - <<'PY'
           import os
           skip = False
           try:
               from utils.heartbeat import ultimas_batidas, STATUS_SUCCESS, LivroRazaoIndisponivel
-              from utils.text import now_brt
+              from utils.text import data_coleta
               job = os.environ["JOB_ID"]
-              hoje = now_brt().date()
+              # Dia do TURNO (RAC_DATA, do cron), não do relógio: um run
+              # atrasado de ontem não pode contar como o turno de hoje.
+              hoje = data_coleta()
               try:
                   ultimas = ultimas_batidas(hoje, [job])
               except LivroRazaoIndisponivel as exc:
@@ -201,6 +223,8 @@ jobs:
           # Turno cravado pelo cron (ver Set run parameters). Vazio no dispatch
           # sem turno → get_turno() cai no relógio.
           RAC_TURNO: ${{ steps.params.outputs.turno }}
+          # Dia cravado pelo cron (ver "Dia previsto do turno").
+          RAC_DATA: ${{ steps.dia.outputs.data }}
           # Id do job no livro-razão. Vazio → main.py não bate ponto.
           RAC_JOB_ID: ${{ steps.params.outputs.job_id }}
           # Modo "observação do dia": abre o PDP de cada item, sem cache
