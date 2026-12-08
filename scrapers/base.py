@@ -38,6 +38,7 @@ from scrapers import playwright_runtime
 from utils.brands import extract_brand
 from utils.text import (
     MAX_COUNT_SANE,
+    data_coleta,
     get_turno,
     infer_keyword_category,
     normalize_text,
@@ -673,7 +674,7 @@ class BaseScraper(ABC):
         )
 
         return {
-            "Data":                now.strftime("%Y-%m-%d"),
+            "Data":                data_coleta(now).isoformat(),
             "Turno":               get_turno(now),
             "Horário":             now.strftime("%H:%M"),
             "Analista":            ANALYST_NAME,

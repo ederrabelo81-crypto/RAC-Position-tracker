@@ -34,7 +34,9 @@ box diretamente.
 > três turnos, abrindo o **PDP de cada item** para ler a buy box (alimenta o
 > `seller_app`). A Amazon roda de IP de datacenter e a leitura de buy box é cara
 > (um PDP por item), então isolá-la na nuvem deixa o PC leve; o turno é cravado
-> por `RAC_TURNO` (o cron do Actions atrasa). Um turno = um dono: a posse da
+> por `RAC_TURNO` e o **dia** por `RAC_DATA`, calculado do cron por
+> `utils/cron_schedule.py` nos runs agendados — dispatch manual segue o relógio (o cron do Actions atrasa — 9–13h em 07/12/2026, e o
+> run que passava da meia-noite gravava o dia seguinte). Um turno = um dono: a posse da
 > Amazon migrou para os jobs `gh_amazon_*` em `utils/pipeline_registry.py`.
 > **Mais Vendidos** segue coletado (ver a seção abaixo), mas fora do Task
 > Scheduler. Agendamento local em `scripts/setup_local_scheduler.ps1`.

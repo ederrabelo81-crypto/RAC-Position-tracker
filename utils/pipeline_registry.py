@@ -347,16 +347,17 @@ JOBS: Tuple[JobSpec, ...] = (
     # Bahia) e a leitura de buy box é cara (um PDP por item, toda execução) —
     # por isso foi tirada da varredura do PC e virou um job dedicado na nuvem,
     # nos MESMOS três turnos. É a fonte da buy box da Amazon no seller_app.
-    # RAC_TURNO crava o turno do cron (Actions atrasa), então um run tardio não
-    # grava o turno errado nem bate ponto como o job errado.
+    # RAC_TURNO e RAC_DATA cravam o turno e o DIA do cron (Actions atrasa —
+    # 9–13h em 07/12/2026), então um run tardio não grava o turno/dia errado
+    # nem bate ponto como o job errado. Minuto :07, fora do pico do :00.
     JobSpec(
         id="gh_amazon_abertura",
-        nome="Coleta Amazon (buy box PDP) — turno Abertura (08:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Abertura (08:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
-        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 11:00 UTC)",
+        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 11:07 UTC)",
         comando="RAC_TURNO=Abertura RAC_AMAZON_PDP_FRESH=1 python main.py --platforms amazon --pages 2",
-        horario_brt=(8, 0),
+        horario_brt=(8, 7),
         dias=TODOS_OS_DIAS,
         # Tolerância e deadline largos porque o cron do Actions é best effort
         # (atrasos rotineiros de 35–80 min). O turno gravado não sofre com isso
@@ -380,12 +381,12 @@ JOBS: Tuple[JobSpec, ...] = (
     ),
     JobSpec(
         id="gh_amazon_tarde",
-        nome="Coleta Amazon (buy box PDP) — turno Tarde (14:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Tarde (14:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
-        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 17:00 UTC)",
+        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 17:07 UTC)",
         comando="RAC_TURNO=Tarde RAC_AMAZON_PDP_FRESH=1 python main.py --platforms amazon --pages 2",
-        horario_brt=(14, 0),
+        horario_brt=(14, 7),
         dias=TODOS_OS_DIAS,
         tolerancia_min=120,
         deadline_min=300,
@@ -401,12 +402,12 @@ JOBS: Tuple[JobSpec, ...] = (
     ),
     JobSpec(
         id="gh_amazon_fechamento",
-        nome="Coleta Amazon (buy box PDP) — turno Fechamento (20:00)",
+        nome="Coleta Amazon (buy box PDP) — turno Fechamento (20:07)",
         executor=EXEC_ACTIONS,
         workflow="collect_amazon_sellers.yml",
-        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 23:00 UTC)",
+        gatilho=".github/workflows/collect_amazon_sellers.yml (cron 23:07 UTC)",
         comando="RAC_TURNO=Fechamento RAC_AMAZON_PDP_FRESH=1 python main.py --platforms amazon --pages 2",
-        horario_brt=(20, 0),
+        horario_brt=(20, 7),
         dias=TODOS_OS_DIAS,
         tolerancia_min=120,
         deadline_min=300,

@@ -653,8 +653,9 @@ def main() -> int:
     # Fixada AGORA e reutilizada no fim: ver a nota sobre a meia-noite em
     # `_bater_ponto`. `_data_str` só é resolvida mais abaixo, então a data do
     # run é capturada aqui, no primeiro instante em que ela é conhecida.
-    from utils.text import now_brt as _now_brt
-    _RUN_DATA_REF = _now_brt().date()
+    # `data_coleta` respeita RAC_DATA (dia cravado pelo cron no Actions).
+    from utils.text import data_coleta as _data_coleta
+    _RUN_DATA_REF = _data_coleta()
 
     _bater_ponto(
         "STARTED",
@@ -687,9 +688,9 @@ def main() -> int:
         )
 
     # --- N8N: dados de contexto para notificações ---
-    from utils.text import get_turno, now_brt
+    from utils.text import get_turno
     _turno    = get_turno()
-    _data_str = now_brt().strftime("%Y-%m-%d")
+    _data_str = _RUN_DATA_REF.isoformat()
     _start_time = time.time()
 
     try:
@@ -1000,6 +1001,40 @@ def main() -> int:
 # Sem RAC_JOB_ID a função é no-op: rodar `python main.py` na mão não deve sujar
 # o livro-razão com execuções que ninguém agendou nem vai cobrar.
 
+def _plataformas_zeradas(
+    plataformas_pedidas: List[str], nomes_com_dado: set
+) -> List[str]:
+    """Nomes, como gravados em `Plataforma`, das plataformas pedidas sem linha.
+
+    ``dealers`` é expandido em cada dealer ativo: o `DealerScraper` grava o
+    nome do dealer (``Carrefour``, ``Zenir``), nunca o `platform_name` da
+    classe (``"Dealer"``). Até 08/12/2026 a lista comparava esse nome genérico
+    — então todo turno dizia "ZERADAS: Dealer" (falso alarme) e os 19 dealers
+    que realmente não traziam nada nunca eram nomeados.
+
+    Args:
+        plataformas_pedidas: Chaves de `SCRAPER_REGISTRY` solicitadas no run.
+        nomes_com_dado: Valores de `Plataforma` presentes nos registros.
+
+    Returns:
+        Marketplaces zerados primeiro (na ordem pedida), depois os dealers.
+    """
+    zeradas: List[str] = []
+    dealers: List[str] = []
+    for chave in plataformas_pedidas:
+        scraper = SCRAPER_REGISTRY.get(chave)
+        if scraper is None:
+            continue
+        if scraper is DealerScraper:
+            dealers.extend(
+                nome for nome in _DEALER_KEYWORDS_MAP["Dealers"]
+                if nome not in nomes_com_dado and nome not in dealers
+            )
+        elif scraper.platform_name not in nomes_com_dado:
+            zeradas.append(scraper.platform_name)
+    return zeradas + sorted(dealers)
+
+
 def _bater_ponto(
     status: str,
     registros: Optional[List[Dict[str, Any]]] = None,
@@ -1044,18 +1079,21 @@ def _bater_ponto(
             # vazias é que a lista de zeradas mais importa — era exatamente o
             # caso em que ela deixava de ser calculada, e o alerta dizia
             # "0 linhas" sem dizer de quem.
-            if plataformas_pedidas:
-                nomes_com_dado = set(por_plataforma)
-                zeradas = [
-                    SCRAPER_REGISTRY[p].platform_name
-                    for p in plataformas_pedidas
-                    if p in SCRAPER_REGISTRY
-                    and SCRAPER_REGISTRY[p].platform_name not in nomes_com_dado
-                ]
-                if zeradas:
-                    partes.append("ZERADAS: " + ", ".join(zeradas))
+            zeradas = (
+                _plataformas_zeradas(plataformas_pedidas, set(por_plataforma))
+                if plataformas_pedidas
+                else []
+            )
+        else:
+            zeradas = []
         if detalhe:
             partes.append(detalhe)
+        # Por ÚLTIMO: o detail é cortado em 1000 caracteres (heartbeat.bater) e
+        # com os dealers nomeados a lista pode passar de 200. Cortar o fim da
+        # lista é aceitável; cortar a evidência do scraper ("ML: ... sessão:
+        # EXPIRADA") não — é ela que diz o comando de remediação.
+        if zeradas:
+            partes.append("ZERADAS: " + ", ".join(zeradas))
         bater(job_id, status, rows=linhas, detail=" | ".join(partes), data_ref=data_ref)
     except Exception as exc:
         logger.debug(f"[Heartbeat] Batida '{status}' não registrada: {exc}")
