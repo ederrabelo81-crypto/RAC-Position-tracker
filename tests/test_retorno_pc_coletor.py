@@ -167,6 +167,22 @@ def test_buraco_podado_no_meio_nao_e_reprocessado(monkeypatch):
     assert feitos == [25, 27, 28]
 
 
+def test_lacuna_antiga_ja_podada_vira_aviso(monkeypatch):
+    class _Args:
+        so_sync, data, desde = False, None, None
+
+    avisos = []
+    extremos = {"coletas": date(2026, 12, 27), "seller_offer_daily": date(2026, 12, 24)}
+    monkeypatch.setattr(fato, "sincronizar_referencias", lambda c: None)
+    monkeypatch.setattr(fato, "_dias", lambda a: [date(2026, 12, d) for d in (27, 28, 29)])
+    monkeypatch.setattr(fato, "_dia_extremo", lambda c, t, recente: extremos[t])
+    monkeypatch.setattr(fato, "_tem_coleta", lambda c, d: True)
+    monkeypatch.setattr(fato, "materializar", lambda c, d: 1)
+    monkeypatch.setattr(fato.logger, "warning", avisos.append)
+    assert fato._executar(None, _Args()) == 3
+    assert "2026-12-24, 2026-12-25, 2026-12-26" in avisos[0]
+
+
 def test_disparo_da_amazon_nao_duplica():
     agora = datetime(2026, 12, 29, 17, 0, tzinfo=timezone.utc)
     assert not ja_em_andamento(None, agora)

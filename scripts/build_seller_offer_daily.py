@@ -261,17 +261,20 @@ def _executar(client, args) -> int:
     if args.so_sync:
         return 0
     pedidos = _dias(args)
+    padrao = not (args.data or args.desde)
+    ultimo_fato = _dia_extremo(client, "seller_offer_daily", recente=True)
     dias = ajustar_dias(
-        pedidos,
-        _dia_extremo(client, "coletas", recente=False),
-        _dia_extremo(client, "seller_offer_daily", recente=True),
-        janela_padrao=not (args.data or args.desde),
+        pedidos, _dia_extremo(client, "coletas", recente=False), ultimo_fato, padrao
     )
     dias = [d for d in dias if _tem_coleta(client, d)]
-    ausentes = [d.isoformat() for d in pedidos if d not in dias]
+    # Do primeiro dia pedido OU do último fato: a lacuna antiga que a poda já levou
+    # não volta, e isso precisa aparecer no log.
+    inicio = min(pedidos[0], ultimo_fato or pedidos[0]) if padrao else pedidos[0]
+    janela = [inicio + timedelta(days=i) for i in range((pedidos[-1] - inicio).days + 1)]
+    ausentes = [d.isoformat() for d in janela if d not in dias]
     if ausentes:
         logger.warning(
-            f"Dia(s) sem linha em `coletas`, fato preservado: {', '.join(ausentes)}"
+            f"Dia(s) sem linha em `coletas`, fato não alterado: {', '.join(ausentes)}"
         )
     if len(dias) > len(pedidos):
         logger.info(f"Recuperando dias sem fato: {dias[0]} → {dias[-1]}")

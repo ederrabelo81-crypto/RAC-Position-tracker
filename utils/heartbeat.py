@@ -443,10 +443,12 @@ def batidas_periodo(
 
     Returns:
         Linhas de `pipeline_heartbeat` (id, job_id, data_ref, status,
-        rows_written, detail). Lista vazia se a migração 015 não foi aplicada.
+        rows_written, detail). Lista vazia se a migração 015 não foi aplicada e
+        `exigir_tabela` é False.
 
     Raises:
-        LivroRazaoIndisponivel: Leitura falhou por outro motivo.
+        LivroRazaoIndisponivel: Leitura falhou por outro motivo, ou a tabela não
+            existe e `exigir_tabela` é True.
     """
     try:
         from utils.supabase_client import _get_client
