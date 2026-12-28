@@ -64,7 +64,9 @@ from utils.text import now_brt
 TIMEOUT_CURA_SEG = 3000
 
 
-def _dispatch_workflow(workflow: str, ref: str = "main") -> bool:
+def _dispatch_workflow(
+    workflow: str, ref: str = "main", inputs: Optional[Dict[str, str]] = None
+) -> bool:
     """Re-dispara um workflow do Actions pela API REST.
 
     Requer um PAT em ``RAC_GH_PAT`` (ou ``GH_PAT``) com escopo ``actions:write``.
@@ -75,6 +77,7 @@ def _dispatch_workflow(workflow: str, ref: str = "main") -> bool:
     Args:
         workflow: Nome do arquivo (ex.: "pricetrack_daily.yml").
         ref: Branch de referência.
+        inputs: Parâmetros do `workflow_dispatch`, se houver.
 
     Returns:
         True se o GitHub aceitou o dispatch (HTTP 204).
@@ -101,7 +104,7 @@ def _dispatch_workflow(workflow: str, ref: str = "main") -> bool:
                 "Accept": "application/vnd.github+json",
                 "X-GitHub-Api-Version": "2022-11-28",
             },
-            json={"ref": ref},
+            json={"ref": ref, "inputs": inputs or {}},
             timeout=30,
         )
         if resp.status_code == 204:

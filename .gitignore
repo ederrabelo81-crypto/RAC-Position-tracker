@@ -52,3 +52,6 @@ nubimetrics/cache/
 
 # Exports da Nubimetrics (dado licenciado da conta Midea — nunca versionar)
 uploads/
+
+# Contagem de zeros por dealer (utils/dealer_health.py) — estado do PC coletor
+data/dealer_health.json

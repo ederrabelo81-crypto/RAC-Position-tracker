@@ -569,7 +569,10 @@ JOBS: Tuple[JobSpec, ...] = (
         id="local_tier_migration",
         nome="Poda Supabase → Drive (tier, janela quente RAC_HOT_WINDOW_DAYS)",
         executor=EXEC_LOCAL,
-        gatilho="scripts\\local_scheduled_collect.bat (estágio D, após o turno da noite)",
+        gatilho=(
+            "scripts\\local_scheduled_collect.bat (estágio D, após o turno da "
+            "noite); reserva: .github/workflows/manutencao_banco.yml"
+        ),
         comando="python scripts/history_cli.py tier --dataset all --confirm --heartbeat",
         # Depois da coleta de Fechamento (20:00) e da materialização do seller
         # (20:30). Roda 1x/dia: a poda não precisa dos três turnos.
@@ -626,8 +629,8 @@ JOBS: Tuple[JobSpec, ...] = (
         nome="Coleta Mais Vendidos (bestsellers)",
         executor=EXEC_LOCAL,
         gatilho=(
-            "execução manual/ad-hoc no PC coletor — RAC_Bestsellers NÃO está "
-            "no Task Scheduler (ver CLAUDE.md, seção 'Mais Vendidos')"
+            "scripts\\local_scheduled_collect.bat (estágio E, dia útil, após a "
+            "coleta da manhã; RAC_BESTSELLERS_POS_MANHA=0 desliga)"
         ),
         comando="scripts\\collect_bestsellers.bat",
         # Cadência pretendida (CLAUDE.md): todo dia útil às 09:30 BRT, antes do
@@ -648,10 +651,9 @@ JOBS: Tuple[JobSpec, ...] = (
             "— o gate fica registrado em logs/ml_gate_*.html"
         ),
         observacao=(
-            "Sem tarefa fixa no Task Scheduler: o horário é o pretendido, não "
-            "um contrato cumprido por agendamento. Recadastrar `RAC_Bestsellers` "
-            "em scripts/setup_local_scheduler.ps1 é o passo que falta para este "
-            "job deixar de depender de alguém lembrar de rodar na mão."
+            "Roda encadeado, não em tarefa própria às 09:30: usa o mesmo Chrome "
+            "da coleta das 08:00, que ainda está em curso nesse horário. Começa "
+            "por volta de 11:30–12:30 e é pulado se a manhã passar das 13h."
         ),
     ),
     # ── Consumidor externo ─────────────────────────────────────────────────

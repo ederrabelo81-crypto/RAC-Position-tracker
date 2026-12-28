@@ -25,8 +25,8 @@
 ::   - Alerta Telegram quando a coleta agendada falha (exit != 0), via
 ::     utils\n8n_notify.py (usa TELEGRAM_BOT_TOKEN/N8N_* do .env).
 ::
-:: Mais Vendidos (bestsellers) NAO e mais coletado desde Set/2026 - foco 100%
-:: na coleta de oferta/posicao. O slot antigo continua reconhecido so para
+:: Mais Vendidos (bestsellers) roda como estagio E, depois da coleta da MANHA em
+:: dia util (Dez/2026). O slot antigo "bestsellers" continua reconhecido so para
 :: avisar e sair sem erro, caso uma tarefa legada ainda o dispare.
 ::
 :: Uso:
@@ -93,9 +93,9 @@ set "WIN_MAX=23"
 goto :guarded_run
 
 :slot_bestsellers_removido
-:: Mais Vendidos saiu da coleta em Set/2026. Nao e erro: apenas nao ha nada a
-:: fazer. Sai 0 para nao disparar o alerta de falha do agendamento.
-echo [%DATE% %TIME%] [bestsellers] coleta de mais vendidos foi descontinuada (Set/2026) - nada a fazer
+:: A tarefa propria saiu em Set/2026; hoje a lista roda apos a manha (estagio
+:: E). Sai 0 para nao disparar o alerta de falha do agendamento.
+echo [%DATE% %TIME%] [bestsellers] tarefa propria descontinuada - Mais Vendidos roda apos o turno da manha
 exit /b 0
 
 :guarded_run
@@ -142,6 +142,15 @@ if exist "%~dp0ensure_deps.bat" (
     echo [%DATE% %TIME%] [%SLOT%] AVISO: ensure_deps.bat ausente - rode scripts\sync_windows.bat
 )
 
+:: Amazon do Actions no horario do turno (o cron de la atrasa horas). Precisa de
+:: RAC_GH_PAT no .env; sem ele so avisa. Nunca muda o exit da coleta.
+if "%SLOT%"=="legado" goto :coletar
+set "PYEXE=python"
+if exist "venv\Scripts\python.exe" set "PYEXE=venv\Scripts\python.exe"
+if exist ".venv\Scripts\python.exe" set "PYEXE=.venv\Scripts\python.exe"
+"%PYEXE%" scripts\disparar_amazon.py %SLOT%
+
+:coletar
 echo [%DATE% %TIME%] [%SLOT%] coleta local: %PAGES% pagina(s), prioridade "%PRIORITY%"
 call "%~dp0collect_local_authenticated.bat" %PAGES% %PRIORITY%
 set "RC=%ERRORLEVEL%"
@@ -187,6 +196,33 @@ if /i "%SLOT%"=="noite" (
     call "%PYEXE%" scripts\history_cli.py tier --dataset all --confirm --heartbeat
     if errorlevel 1 echo [%DATE% %TIME%] [%SLOT%] AVISO: tier falhou/parcial - veja pipeline_watch [SUPABASE_KEY service_role? banco restrito por cota?]
 )
+if /i "%SLOT%"=="manha" call :mais_vendidos
+exit /b 0
+
+:: ---------------------------------------------------------------------------
+:: Sub-rotina do estagio E: Mais Vendidos, em dia util, logo apos a coleta da
+:: manha. Sem tarefa no agendador a lista dependia de alguem lembrar: em
+:: dezembro/2026 so houve 3 dias com dado. NAO e uma tarefa propria as 09:30
+:: porque usa o MESMO Chrome da coleta das 08:00, que ainda esta rodando.
+:: Nao comeca depois das 13h (a tarde entra as 14:00). Best-effort: nao muda o
+:: exit da coleta. Desligar: variavel de ambiente RAC_BESTSELLERS_POS_MANHA=0.
+:mais_vendidos
+if "%RAC_BESTSELLERS_POS_MANHA%"=="0" exit /b 0
+set "HORA_BS="
+set "DIA_BS="
+for /f %%H in ('powershell -NoProfile -Command "(Get-Date).Hour" 2^>nul') do set "HORA_BS=%%H"
+for /f %%D in ('powershell -NoProfile -Command "[int](Get-Date).DayOfWeek" 2^>nul') do set "DIA_BS=%%D"
+if not defined HORA_BS exit /b 0
+if "%DIA_BS%"=="0" exit /b 0
+if "%DIA_BS%"=="6" exit /b 0
+if %HORA_BS% GEQ 13 (
+    echo [%DATE% %TIME%] [%SLOT%] Mais Vendidos pulado: ja sao %HORA_BS%h e a tarde comeca as 14h
+    exit /b 0
+)
+echo [%DATE% %TIME%] [%SLOT%] coletando Mais Vendidos
+set "RAC_JOB_ID=local_bestsellers"
+call "%~dp0collect_bestsellers.bat"
+if errorlevel 1 echo [%DATE% %TIME%] [%SLOT%] AVISO: Mais Vendidos falhou - veja pipeline_watch
 exit /b 0
 
 :failed
