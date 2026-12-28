@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 import main
+from scripts import build_seller_offer_daily as fato
+from scripts import disparar_amazon as amazon
 from scripts.build_seller_offer_daily import ajustar_dias
 from scripts.disparar_amazon import ja_em_andamento, repo_do_remote
-from scripts.poda_atrasada import poda_atrasada
+from scripts.poda_atrasada import JOBS, poda_atrasada
 from utils import dealer_health as dh
-from utils import text
+from utils import heartbeat, text
 
 DIA = date(2026, 12, 29)
 RAIZ = Path(__file__).resolve().parent.parent
@@ -52,7 +54,7 @@ class TestTurnoDoInicio:
         with pytest.raises(RuntimeError):
             with main._turno_do_inicio():
                 raise RuntimeError
-        assert "RAC_TURNO" not in os.environ
+        assert "RAC_TURNO" not in os.environ and "RAC_DATA" not in os.environ
 
 
 class TestPausaDeDealers:
@@ -130,13 +132,65 @@ class TestFatoDoSeller:
     ("2026-12-29", "FAILED", True),
 ])
 def test_guarda_da_poda_na_nuvem(ref, status, atrasada):
-    assert poda_atrasada([{"data_ref": ref, "status": status}], DIA) is atrasada
+    batidas = [{"job_id": j, "data_ref": ref, "status": status} for j in JOBS]
+    assert poda_atrasada(batidas, DIA) is atrasada
+
+
+def test_fato_atrasado_tambem_aciona_a_nuvem():
+    poda = {"job_id": "local_tier_migration", "data_ref": "2026-12-29", "status": "SUCCESS"}
+    assert poda_atrasada([poda], DIA)
+
+
+def test_livro_ausente_so_e_vazio_para_quem_nao_apaga(monkeypatch):
+    class _Client:
+        def table(self, _):
+            raise RuntimeError("relation \"pipeline_heartbeat\" does not exist")
+
+    monkeypatch.setattr("utils.supabase_client._get_client", lambda: _Client())
+    assert heartbeat.batidas_periodo(DIA, DIA, ["x"]) == []
+    with pytest.raises(heartbeat.LivroRazaoIndisponivel):
+        heartbeat.batidas_periodo(DIA, DIA, ["x"], exigir_tabela=True)
+
+
+def test_buraco_podado_no_meio_nao_e_reprocessado(monkeypatch):
+    class _Args:
+        so_sync, data, desde = False, None, "2026-12-25"
+
+    feitos = []
+    pedidos = [date(2026, 12, d) for d in (25, 26, 27, 28)]
+    monkeypatch.setattr(fato, "sincronizar_referencias", lambda c: None)
+    monkeypatch.setattr(fato, "_dias", lambda a: pedidos)
+    monkeypatch.setattr(fato, "_dia_extremo", lambda c, t, recente: pedidos[0])
+    monkeypatch.setattr(fato, "_tem_coleta", lambda c, d: d.day != 26)
+    monkeypatch.setattr(fato, "materializar", lambda c, d: feitos.append(d.day) or 1)
+    assert fato._executar(None, _Args()) == 3
+    assert feitos == [25, 27, 28]
 
 
 def test_disparo_da_amazon_nao_duplica():
-    assert not ja_em_andamento(None)
-    assert not ja_em_andamento({"status": "FAILED"})
-    assert ja_em_andamento({"status": "STARTED"}) and ja_em_andamento({"status": "SUCCESS"})
+    agora = datetime(2026, 12, 29, 17, 0, tzinfo=timezone.utc)
+    assert not ja_em_andamento(None, agora)
+    assert not ja_em_andamento({"status": "FAILED"}, agora)
+    assert ja_em_andamento({"status": "SUCCESS"}, agora)
+    assert ja_em_andamento({"status": "STARTED", "started_at": "2026-12-29T13:30:00-03:00"}, agora)
+    morto = {"status": "STARTED", "started_at": "2026-12-29T08:00:00-03:00"}
+    assert not ja_em_andamento(morto, agora)
+
+
+def test_livro_fora_do_ar_nao_impede_o_disparo(monkeypatch):
+    def _quebra(*_):
+        raise heartbeat.LivroRazaoIndisponivel("fora")
+
+    disparos = []
+    monkeypatch.setenv("RAC_GH_PAT", "x")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "dono/repo")
+    monkeypatch.setattr(heartbeat, "ultimas_batidas", _quebra)
+    monkeypatch.setattr(
+        "scripts.pipeline_heal._dispatch_workflow",
+        lambda wf, inputs: disparos.append(inputs["turno"]),
+    )
+    assert amazon.main(["manha"]) == 0
+    assert disparos == ["Abertura"]
 
 
 @pytest.mark.parametrize("url", [
@@ -155,4 +209,4 @@ def test_nuvem_materializa_antes_de_podar():
 
 def test_bat_do_turno_continua_crlf():
     bruto = (RAIZ / "scripts/local_scheduled_collect.bat").read_bytes()
-    assert bruto.count(b"\n") == bruto.count(b"\r\n")
+    assert bruto.count(b"\n") == bruto.count(b"\r\n") > 0

@@ -11,12 +11,13 @@ Roteiro escrito na parada de 17–28/12/2026. Vale para qualquer parada longa.
 | Estágio D (poda) | Import do PriceTrack (~18 MB/dia com índice) | Banco passa da cota (640 MB em 28/12, contra 500 MB) |
 
 Desde Dez/2026 `manutencao_banco.yml` (10:23 BRT) assume os estágios C e D quando
-não há poda SUCCESS de ontem para cá.
+falta SUCCESS do fato ou da poda de ontem para cá.
 
 ## Antes do primeiro turno
 
 1. **Banco.** Actions → *Manutenção do Banco (reserva)* → Run workflow. Faz o fato
-   do seller e só depois a poda. `DELETE` não encolhe o arquivo da tabela: com o
+   do seller e só depois a poda. `DELETE` não encolhe o arquivo da tabela, e
+   `VACUUM` comum só devolve páginas vazias do fim dela: com o
    workflow verde e nenhuma coleta rodando, devolva o disco no SQL Editor do
    Supabase, um comando por vez (trava a tabela enquanto roda):
 
@@ -36,8 +37,9 @@ não há poda SUCCESS de ontem para cá.
 3. **Mercado Livre.** A sessão expirou no turno da manhã de 16/12/2026 (~850
    linhas/turno contra ~5.000). Relogar:
    `python scripts\setup_local_profile.py --site mercadolivre`. Com `ML_EMAIL` e
-   `ML_PASSWORD` no `.env` a próxima expiração se resolve sozinha (salvo 2FA).
-4. **Outras sessões:** `python scripts\setup_local_profile.py --check`.
+   `ML_PASSWORD` no `.env` a próxima expiração se resolve sozinha (salvo 2FA ou
+   verificação de dispositivo, que são manuais).
+4. **Outras sessões:** `python scripts\setup_local_profile.py --site todos --check`.
 5. **Tarefas:** `scripts\check_local_scheduler.ps1`.
 6. **Amazon no horário (opcional).** `RAC_GH_PAT` no `.env`: token *fine-grained*
    só deste repositório, permissão *Actions: Read and write*. Sem ele a Amazon vem
@@ -49,7 +51,7 @@ não há poda SUCCESS de ontem para cá.
 - Leroy e dealers da manhã gravados como `Abertura` mesmo depois das 12h.
 - `seller_offer_daily` com Amazon de 17/12 em diante.
 - `local_bestsellers` com batida após a manhã (dia útil).
-- `EM PAUSA:` no `detail` só a partir do 3º dia (6 tentativas zeradas seguidas).
+- `EM PAUSA: N dealers` no `detail` só a partir do 3º dia (6 tentativas zeradas seguidas).
 
 ## Ressalva sobre o histórico de 09/11 a 16/12/2026
 

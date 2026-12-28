@@ -66,10 +66,13 @@ def salvar(estado: Estado, arquivo: Path = ARQUIVO) -> None:
     """Grava o estado. Falha de disco vira aviso: nunca derruba a coleta."""
     try:
         arquivo.parent.mkdir(parents=True, exist_ok=True)
-        arquivo.write_text(
+        # Grava ao lado e troca: queda de energia no meio não zera a contagem.
+        temporario = arquivo.with_suffix(".tmp")
+        temporario.write_text(
             json.dumps(estado, ensure_ascii=False, indent=2, sort_keys=True),
             encoding="utf-8",
         )
+        os.replace(temporario, arquivo)
     except OSError as exc:
         logger.warning(f"[Dealers] Não gravei {arquivo}: {exc}")
 
@@ -105,7 +108,8 @@ def registrar(
     """Novo estado depois de um run (não altera o recebido).
 
     Se NENHUM dealer tentado trouxe dado, a causa provável é a máquina (rede,
-    browser), não os sites: as contagens ficam como estavam.
+    browser), não os sites: nada muda, nem a data da tentativa — a única do dia
+    não pode ser gasta numa pane, e o turno seguinte tenta todos de novo.
     """
     tentados = list(tentados)
     vivos = set(com_dado)

@@ -180,6 +180,7 @@ docs/BESTSELLERS.md                        ← Mais Vendidos: KPI, rules, valida
 docs/COCKPIT_TRADE.md                      ← Cockpit do Trade metric definitions
 docs/DASHBOARD_FILTERS.md                  ← Global filters wiring
 docs/RETORNO_SUPABASE.md                   ← Current DB backend (Supabase, 2-day hot window) + quota emergency ⭐
+docs/RETORNO_PC_COLETOR.md                 ← Collector PC return checklist after downtime
 docs/MIGRACAO_AIVEN.md                     ← Rollback path: direct Postgres (Aiven)
 docs/ARQUITETURA_ARMAZENAMENTO_E_AGENTES.md ← Storage numbers and agent options
 docs/DB_RETENTION.md                       ← Old retention policy (superseded)

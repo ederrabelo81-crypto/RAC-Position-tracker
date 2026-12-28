@@ -316,14 +316,18 @@ Roteiro de retorno: `docs/RETORNO_PC_COLETOR.md`. O PC ficou desligado de 17 a
    recomeça no último dia materializado e nunca reprocessa dia já podado (a RPC
    apagaria o fato).
 3. **A poda tem reserva na nuvem:** `manutencao_banco.yml` (10:23 BRT) roda C e D
-   só se não houver poda SUCCESS de ontem para cá.
+   só se faltar SUCCESS do fato ou da poda de ontem para cá (`forcar=true` no
+   disparo manual ignora a guarda).
 4. **Dealer cronicamente zerado é tentado 1×/dia** (`utils/dealer_health.py`: 6
-   tentativas seguidas sem linha; `RAC_DEALER_PAUSA=0` desliga). Aparece como
-   `EM PAUSA:` no `detail`, nunca como `ZERADAS`.
+   tentativas seguidas sem linha; `RAC_DEALER_PAUSA=0` desliga). Só em run agendado
+   (`RAC_JOB_ID`); turno em que nenhum dealer trouxe dado não conta. Pulado, entra
+   em `EM PAUSA: N dealers` no `detail` (nomes no log); tentado e vazio, em `ZERADAS`.
 5. **Amazon no horário:** `scripts/disparar_amazon.py` faz `workflow_dispatch` no
    início do turno (exige `RAC_GH_PAT` no `.env` do PC); o cron é a reserva.
 6. **Mais Vendidos** roda encadeado à manhã (estágio E, dia útil), não em tarefa
-   própria: às 09:30 o Chrome ainda está com a coleta das 08:00.
+   própria: às 09:30 o Chrome ainda está com a coleta das 08:00. É pulado se a
+   manhã falhar ou terminar às 13h ou depois, e não tem nova tentativa no dia. O supervisor cobra a
+   ausência mesmo com `RAC_BESTSELLERS_POS_MANHA=0` (o Actions não vê o PC).
 
 ---
 

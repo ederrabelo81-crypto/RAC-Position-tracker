@@ -1168,14 +1168,15 @@ def _bater_ponto(
             zeradas = []
         if detalhe:
             partes.append(detalhe)
+        # Só a quantidade (os nomes vão para o log): curto, cabe antes do corte.
+        if registros is not None and _DEALERS_EM_PAUSA:
+            partes.append(f"EM PAUSA: {len(_DEALERS_EM_PAUSA)} dealers")
         # Por ÚLTIMO: o detail é cortado em 1000 caracteres (heartbeat.bater) e
         # com os dealers nomeados a lista pode passar de 200. Cortar o fim da
         # lista é aceitável; cortar a evidência do scraper ("ML: ... sessão:
         # EXPIRADA") não — é ela que diz o comando de remediação.
         if zeradas:
             partes.append("ZERADAS: " + ", ".join(zeradas))
-        if registros is not None and _DEALERS_EM_PAUSA:
-            partes.append("EM PAUSA: " + ", ".join(_DEALERS_EM_PAUSA))
         bater(job_id, status, rows=linhas, detail=" | ".join(partes), data_ref=data_ref)
     except Exception as exc:
         logger.debug(f"[Heartbeat] Batida '{status}' não registrada: {exc}")

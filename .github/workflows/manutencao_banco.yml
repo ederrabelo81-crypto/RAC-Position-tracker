@@ -9,7 +9,7 @@ name: Manutenção do Banco (reserva)
 # contra 500 MB da cota) e o seller_app parou no dia 16.
 #
 # Com o PC em dia este workflow NÃO faz nada: a guarda lê o livro-razão e sai se
-# houve poda SUCCESS de ontem para cá. Bate ponto nos MESMOS jobs do PC
+# fato e poda têm SUCCESS de ontem para cá. Bate ponto nos MESMOS jobs do PC
 # (local_seller_fact / local_tier_migration) — o trabalho é o mesmo.
 #
 # Ordem obrigatória: fato ANTES da poda. O fato é derivado de `coletas`, e a poda

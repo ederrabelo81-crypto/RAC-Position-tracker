@@ -19,20 +19,22 @@ from typing import Iterable, Mapping
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-JOB = "local_tier_migration"
+#: O fato vem junto: se só ele falhou no PC, a poda em dia esconderia o atraso.
+JOBS = ("local_seller_fact", "local_tier_migration")
 
 
 def poda_atrasada(batidas: Iterable[Mapping[str, object]], hoje: date) -> bool:
-    """True se nenhuma poda SUCCESS é de ontem ou de hoje.
+    """True se o fato ou a poda não tem SUCCESS de ontem ou de hoje.
 
     ``data_ref`` é o dia do relógio na hora da poda: ~23:40 do próprio turno da
     noite ou ~00:40 do dia seguinte. As duas contam como em dia.
     """
     ontem = (hoje - timedelta(days=1)).isoformat()
-    return not any(
-        b.get("status") == "SUCCESS" and str(b.get("data_ref"))[:10] >= ontem
-        for b in batidas
-    )
+    em_dia = {
+        b.get("job_id") for b in batidas
+        if b.get("status") == "SUCCESS" and str(b.get("data_ref"))[:10] >= ontem
+    }
+    return not em_dia.issuperset(JOBS)
 
 
 def main() -> int:
@@ -40,13 +42,18 @@ def main() -> int:
     from utils.text import now_brt
 
     hoje = now_brt().date()
-    batidas = batidas_periodo(hoje - timedelta(days=7), hoje, [JOB])
-    atrasada = poda_atrasada(batidas, hoje)
-    ultima = max(
-        (str(b["data_ref"]) for b in batidas if b["status"] == "SUCCESS"),
-        default="nenhuma em 7 dias",
+    batidas = batidas_periodo(
+        hoje - timedelta(days=7), hoje, list(JOBS), exigir_tabela=True
     )
-    print(f"Última poda SUCCESS: {ultima} — {'ATRASADA' if atrasada else 'em dia'}")
+    atrasada = poda_atrasada(batidas, hoje)
+    for job in JOBS:
+        ultima = max(
+            (str(b["data_ref"]) for b in batidas
+             if b["job_id"] == job and b["status"] == "SUCCESS"),
+            default="nenhum em 7 dias",
+        )
+        print(f"Último SUCCESS de {job}: {ultima}")
+    print("ATRASADA" if atrasada else "em dia")
     saida = os.getenv("GITHUB_OUTPUT")
     if saida:
         with open(saida, "a", encoding="utf-8") as fh:

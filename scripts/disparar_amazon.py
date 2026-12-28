@@ -23,6 +23,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -41,9 +42,43 @@ SLOTS = {
 }
 
 
-def ja_em_andamento(batida: Optional[Dict[str, Any]]) -> bool:
-    """True se o turno já rodou bem ou está rodando — disparar duplicaria."""
-    return bool(batida) and batida.get("status") in ("SUCCESS", "STARTED")
+#: Teto do job no workflow (timeout-minutes: 180). STARTED mais velho que isso é
+#: run que morreu sem fechar a batida.
+MAX_EM_ANDAMENTO = timedelta(minutes=180)
+
+
+def ja_em_andamento(batida: Optional[Dict[str, Any]], agora: datetime) -> bool:
+    """True se o turno já rodou bem ou está rodando — disparar duplicaria.
+
+    Args:
+        batida: Última batida do job no dia, ou None.
+        agora: Instante atual, com fuso.
+    """
+    if not batida:
+        return False
+    if batida.get("status") != "STARTED":
+        return batida.get("status") == "SUCCESS"
+    try:
+        inicio = datetime.fromisoformat(str(batida["started_at"]).replace("Z", "+00:00"))
+        return agora - inicio < MAX_EM_ANDAMENTO
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
+def _ultima_batida(job: str) -> Optional[Dict[str, Any]]:
+    """Última batida de hoje; livro-razão fora do ar vale como "não rodou".
+
+    Mesma escolha da guarda do workflow: uma coleta a mais é melhor que o turno
+    entregue ao cron atrasado.
+    """
+    from utils.heartbeat import LivroRazaoIndisponivel, ultimas_batidas
+    from utils.text import data_coleta
+
+    try:
+        return ultimas_batidas(data_coleta(), [job]).get(job)
+    except LivroRazaoIndisponivel as exc:
+        logger.warning(f"[Amazon] Livro-razão indisponível ({exc}) — disparo mesmo assim.")
+        return None
 
 
 def repo_do_remote(url: str) -> Optional[str]:
@@ -76,10 +111,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     try:
         from scripts.pipeline_heal import _dispatch_workflow
-        from utils.heartbeat import ultimas_batidas
-        from utils.text import data_coleta
 
-        if ja_em_andamento(ultimas_batidas(data_coleta(), [job]).get(job)):
+        if ja_em_andamento(_ultima_batida(job), datetime.now(timezone.utc)):
             logger.info(f"[Amazon] {turno} já rodou ou está rodando — não disparo.")
             return 0
         if not os.getenv("GITHUB_REPOSITORY"):

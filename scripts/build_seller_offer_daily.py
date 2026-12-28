@@ -209,6 +209,18 @@ def _dia_extremo(client, tabela: str, recente: bool) -> Optional[date]:
     return date.fromisoformat(str(linhas[0]["data"])[:10]) if linhas else None
 
 
+def _tem_coleta(client, dia: date) -> bool:
+    """True se `coletas` ainda tem linha do dia.
+
+    O dia mais antigo não basta: a poda segue adiante quando um dia falha, então
+    pode restar um dia velho com buracos já podados depois dele.
+    """
+    return bool(
+        client.table("coletas").select("data").eq("data", dia.isoformat())
+        .limit(1).execute().data
+    )
+
+
 def ajustar_dias(
     dias: List[date],
     primeiro_coletas: Optional[date],
@@ -255,10 +267,11 @@ def _executar(client, args) -> int:
         _dia_extremo(client, "seller_offer_daily", recente=True),
         janela_padrao=not (args.data or args.desde),
     )
-    podados = [d.isoformat() for d in pedidos if d not in dias]
-    if podados:
+    dias = [d for d in dias if _tem_coleta(client, d)]
+    ausentes = [d.isoformat() for d in pedidos if d not in dias]
+    if ausentes:
         logger.warning(
-            f"Dia(s) fora de `coletas` (já podados), fato preservado: {', '.join(podados)}"
+            f"Dia(s) sem linha em `coletas`, fato preservado: {', '.join(ausentes)}"
         )
     if len(dias) > len(pedidos):
         logger.info(f"Recuperando dias sem fato: {dias[0]} → {dias[-1]}")
