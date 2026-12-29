@@ -50,8 +50,9 @@ set /a PINGS=RAC_ESPERA_LOG_S+1
 
 :: Bloco unico: parseado por completo antes do pull rodar (nao usar :: aqui
 :: dentro - comentario :: quebra o parse de blocos entre parenteses).
-:: RC guarda o exit da coleta: "exit /b" dentro do for devolvia 0 numa coleta que
-:: falhou. O bloco de fora mantem tudo parseado antes do git pull.
+:: O exit so chega ao Task Scheduler com "exit /b N" explicito como ULTIMO comando
+:: do bloco; "exit /b" sozinho entregava 0 (sucesso) numa coleta que falhou. O
+:: bloco de fora mantem tudo parseado antes do git pull.
 setlocal enabledelayedexpansion
 set "RC="
 (
@@ -75,7 +76,9 @@ for /l %%N in (1,1,360) do if not defined RC (
 ) >> "%BASE_DIR%\logs\scheduler.log" 2>&1
 if not defined RC ping -n %PINGS% 127.0.0.1 >nul
 )
-if defined RC exit /b !RC!
-echo [run_local_scheduled] desisti: outro turno segurou o log por 2h
-exit /b 1
+if not defined RC (
+    echo [run_local_scheduled] desisti: outro turno segurou o log por 2h
+    set "RC=1"
+)
+exit /b !RC!
 )

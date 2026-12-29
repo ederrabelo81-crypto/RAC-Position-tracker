@@ -78,5 +78,3 @@ jobs:
           python-version: '3.11'
       - run: pip install pytest
       - run: pytest tests/test_launcher_windows.py -q --noconftest -p no:cacheprovider
-      - if: always()
-        run: python sonda_exit.py
