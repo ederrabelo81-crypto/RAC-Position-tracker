@@ -28,6 +28,16 @@ _ESTAGIO_B = (
 )
 
 
+def test_logs_sem_escrita_falha_na_hora(tmp_path):
+    scripts = tmp_path / "Eder Teste" / "scripts"
+    scripts.mkdir(parents=True)
+    lancador = scripts / "run_local_scheduled.bat"
+    shutil.copy(_RAIZ / "scripts" / "run_local_scheduled.bat", lancador)
+    (scripts.parent / "logs").write_text("um arquivo no lugar da pasta")
+    r = subprocess.run(f'"{lancador}" manha', capture_output=True, timeout=20)
+    assert r.returncode == 1, r.stdout
+
+
 def test_tres_turnos_no_mesmo_segundo_rodam_um_por_vez(tmp_path):
     scripts = tmp_path / "Eder Teste" / "scripts"  # espaço no caminho, como no PC
     scripts.mkdir(parents=True)
