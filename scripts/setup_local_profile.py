@@ -553,17 +553,18 @@ def _login_sem_debug(port: int, profile_dir: Path, site: str) -> bool:
     """
     cfg = SITES[site]
     if cdp_endpoint_if_up(port) is not None:
-        if _coleta_em_andamento():
-            print(
-                "\n  ❌ Há uma coleta rodando nesta máquina, e o login precisa fechar o\n"
-                "     Chrome que ela usa. Espere terminar (ou interrompa) e rode de novo."
-            )
-            return False
         if not _porta_e_do_perfil(port, profile_dir):
             print(
                 f"\n  ❌ A porta {port} está com um Chrome de debug que NÃO é o do\n"
                 f"     perfil da coleta ({profile_dir}). Não vou fechá-lo.\n"
                 "     Feche esse Chrome (ou ajuste RAC_CDP_PORT) e rode de novo."
+            )
+            return False
+        # Por último: identificar o perfil leva segundos, e um turno pode começar aí.
+        if _coleta_em_andamento():
+            print(
+                "\n  ❌ Há uma coleta rodando nesta máquina, e o login precisa fechar o\n"
+                "     Chrome que ela usa. Espere terminar (ou interrompa) e rode de novo."
             )
             return False
         print(
