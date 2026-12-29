@@ -2382,6 +2382,7 @@ class LeroyMerlinScraper(BaseScraper):
             # --- Estratégia 1: Algolia API direta (primário — mais rápido) ---
             # Prova-se mais confiável quando o DNS resolve (maioria dos casos).
             records = self._algolia_search(keyword, keyword_category_map, page, offset)
+            veio_da_api = bool(records)
             if records:
                 logger.info(f"[{self.platform_name}] {len(records)} itens via Algolia API")
                 # A API Algolia não renderiza página — navega o browser apenas
@@ -2445,7 +2446,12 @@ class LeroyMerlinScraper(BaseScraper):
                 break
 
             if page < page_limit:
-                self._random_delay()
+                if not veio_da_api:
+                    self._random_delay()
+                else:
+                    # A página veio da API do Algolia: não houve navegação para
+                    # humanizar. 4–7s por keyword somavam ~4 min por turno.
+                    self._random_delay(min_s=1.0, max_s=2.0)
 
         # --- Patrocinados (busca + PDP): a Algolia não tem anúncio nenhum ---
         # Roda mesmo com o orgânico vazio: anúncio sozinho na página também é

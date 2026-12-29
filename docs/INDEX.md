@@ -24,6 +24,9 @@
 ### "I want to speed up PDP reads / evaluate a scraping library"
 1. Load `docs/AVALIACAO_SCRAPLING.md` (Scrapling: what to adapt, why not a dependency; Amazon AOD; Leroy seller)
 
+### "O PC coletor voltou depois de dias desligado"
+1. Load `docs/RETORNO_PC_COLETOR.md`
+
 ### "I need to add or configure a dealer"
 1. Load `docs/learnings/dealer-configs.md` (~600 tokens)
 2. Key file: `scrapers/dealers.py` DEALER_CONFIGS
@@ -177,6 +180,7 @@ docs/BESTSELLERS.md                        ← Mais Vendidos: KPI, rules, valida
 docs/COCKPIT_TRADE.md                      ← Cockpit do Trade metric definitions
 docs/DASHBOARD_FILTERS.md                  ← Global filters wiring
 docs/RETORNO_SUPABASE.md                   ← Current DB backend (Supabase, 2-day hot window) + quota emergency ⭐
+docs/RETORNO_PC_COLETOR.md                 ← Collector PC return checklist after downtime
 docs/MIGRACAO_AIVEN.md                     ← Rollback path: direct Postgres (Aiven)
 docs/ARQUITETURA_ARMAZENAMENTO_E_AGENTES.md ← Storage numbers and agent options
 docs/DB_RETENTION.md                       ← Old retention policy (superseded)

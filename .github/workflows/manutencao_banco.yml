@@ -1,0 +1,92 @@
+name: Manutenção do Banco (reserva)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Reserva da poda e do fato do seller_app quando o PC coletor está fora do ar.
+#
+# Os estágios C (seller_offer_daily) e D (poda Supabase → Drive) só existiam no
+# PC. Com ele em manutenção de 17 a 28/12/2026, PriceTrack e Amazon seguiram
+# gravando do Actions: o banco foi de ~2 para 13 dias de janela quente (640 MB
+# contra 500 MB da cota) e o seller_app parou no dia 16.
+#
+# Com o PC em dia este workflow NÃO faz nada: a guarda lê o livro-razão e sai se
+# fato e poda têm SUCCESS de ontem para cá. Bate ponto nos MESMOS jobs do PC
+# (local_seller_fact / local_tier_migration) — o trabalho é o mesmo.
+#
+# Ordem obrigatória: fato ANTES da poda. O fato é derivado de `coletas`, e a poda
+# apaga `coletas`. Se o fato falha, a poda não roda.
+#
+# Secrets: SUPABASE_URL/SUPABASE_KEY (service_role) e GDRIVE_* — sem o Drive o
+# próprio tier se recusa a apagar.
+# ──────────────────────────────────────────────────────────────────────────────
+
+on:
+  schedule:
+    # 10:23 BRT: depois do briefing (que compara D-1 com D-2) e longe da poda do
+    # PC (~23:40–00:40). Atraso do cron não importa aqui.
+    - cron: '23 13 * * *'
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Rodar mesmo com a poda do PC em dia'
+        type: boolean
+        default: false
+
+concurrency:
+  group: manutencao-banco
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TZ: America/Sao_Paulo
+  RAC_DB_DSN: ${{ secrets.RAC_DB_DSN }}
+  SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+  SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+
+jobs:
+  manutencao:
+    name: Fato do seller + poda
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Poda atrasada?
+        id: guarda
+        run: python scripts/poda_atrasada.py
+
+      - name: Materializar seller_offer_daily
+        if: steps.guarda.outputs.atrasada == 'true' || inputs.forcar
+        run: python scripts/build_seller_offer_daily.py --heartbeat
+
+      - name: Podar janela quente (Supabase → Drive)
+        if: steps.guarda.outputs.atrasada == 'true' || inputs.forcar
+        env:
+          GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+          GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+        run: python scripts/history_cli.py tier --dataset all --confirm --heartbeat
+
+      - name: Notify failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.N8N_TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$CHAT_ID" ] || exit 0
+          curl -sS -m 30 -o /dev/null \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d "chat_id=${CHAT_ID}" \
+            --data-urlencode "text=🔴 Manutenção do banco falhou: a cota do Supabase pode estourar. ${RUN_URL}" || true

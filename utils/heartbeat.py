@@ -426,7 +426,7 @@ def ultimas_batidas(dia: date, job_ids: Optional[List[str]] = None) -> Dict[str,
 
 
 def batidas_periodo(
-    desde: date, ate: date, job_ids: List[str]
+    desde: date, ate: date, job_ids: List[str], *, exigir_tabela: bool = False
 ) -> List[Dict[str, Any]]:
     """Batidas terminais (SUCCESS/PARTIAL/FAILED) de alguns jobs num intervalo.
 
@@ -438,13 +438,17 @@ def batidas_periodo(
         desde: Primeiro dia BRT (inclusive).
         ate: Último dia BRT (inclusive).
         job_ids: Jobs consultados.
+        exigir_tabela: Tabela ausente vira erro em vez de lista vazia — para
+            quem decide apagar dado com base na ausência de batida.
 
     Returns:
         Linhas de `pipeline_heartbeat` (id, job_id, data_ref, status,
-        rows_written, detail). Lista vazia se a migração 015 não foi aplicada.
+        rows_written, detail). Lista vazia se a migração 015 não foi aplicada e
+        `exigir_tabela` é False.
 
     Raises:
-        LivroRazaoIndisponivel: Leitura falhou por outro motivo.
+        LivroRazaoIndisponivel: Leitura falhou por outro motivo, ou a tabela não
+            existe e `exigir_tabela` é True.
     """
     try:
         from utils.supabase_client import _get_client
@@ -471,7 +475,7 @@ def batidas_periodo(
         raise
     except Exception as exc:
         texto = str(exc).lower()
-        if any(marcador in texto for marcador in _TABELA_AUSENTE):
+        if not exigir_tabela and any(m in texto for m in _TABELA_AUSENTE):
             return []
         raise LivroRazaoIndisponivel(f"Leitura de {TABELA} falhou: {exc}") from exc
     return linhas

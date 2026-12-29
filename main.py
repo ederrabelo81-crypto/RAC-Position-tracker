@@ -29,9 +29,10 @@ import random
 import sys
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, Iterator, List, Optional, Type
 
 import pandas as pd
 from loguru import logger
@@ -605,7 +606,43 @@ def _parse_args() -> argparse.Namespace:
 # Main
 # ---------------------------------------------------------------------------
 
+@contextmanager
+def _turno_do_inicio() -> Iterator[None]:
+    """Crava turno e dia do INÍCIO do run em todas as linhas dele.
+
+    `_build_record` pergunta o turno e a data ao relógio a cada linha. Enquanto
+    o turno do PC durava ~3h30 isso não aparecia; de 09/11 a 06/12/2026 ele
+    passou a ~4h20 e 71 de 84 runs terminaram depois da fronteira: a cauda da manhã (Leroy
+    e dealers, os últimos da fila) era gravada como "Tarde", e a da noite como
+    "Abertura" do DIA SEGUINTE. `RAC_TURNO`/`RAC_DATA` já definidos (Actions)
+    têm precedência; o ambiente volta ao que era na saída.
+    """
+    from utils.text import ENV_DATA, ENV_TURNO, data_coleta, get_turno, now_brt
+
+    agora = now_brt()
+    fixos = {
+        ENV_TURNO: get_turno(agora),
+        ENV_DATA: data_coleta(agora).isoformat(),
+    }
+    anteriores = {nome: os.environ.get(nome) for nome in fixos}
+    os.environ.update(fixos)
+    try:
+        yield
+    finally:
+        for nome, valor in anteriores.items():
+            if valor is None:
+                os.environ.pop(nome, None)
+            else:
+                os.environ[nome] = valor
+
+
 def main() -> int:
+    """Executa a coleta com turno e dia cravados no início (ver `_coletar`)."""
+    with _turno_do_inicio():
+        return _coletar()
+
+
+def _coletar() -> int:
     """
     Executa a coleta e persiste o resultado por vários caminhos independentes.
 
@@ -711,6 +748,7 @@ def main() -> int:
 
     # --- Executa scrapers ---
     all_records: List[Dict[str, Any]] = []
+    _DEALERS_EM_PAUSA.clear()
 
     for scraper_cls in selected_scrapers:
         logger.info(f"{'='*60}")
@@ -719,7 +757,8 @@ def main() -> int:
 
         # DealerScraper usa mapa próprio de dealers, não keywords de mercado
         effective_map = (
-            _DEALER_KEYWORDS_MAP if scraper_cls is DealerScraper else keywords_map
+            _dealers_do_turno(_RUN_DATA_REF)
+            if scraper_cls is DealerScraper else keywords_map
         )
 
         try:
@@ -731,6 +770,8 @@ def main() -> int:
                 priority_filter=args.priority,
             )
             all_records.extend(records)
+            if scraper_cls is DealerScraper:
+                _registrar_dealers(effective_map["Dealers"], records, _RUN_DATA_REF)
             logger.info(
                 f"{scraper_cls.platform_name}: {len(records)} registros coletados"
             )
@@ -1001,6 +1042,44 @@ def main() -> int:
 # Sem RAC_JOB_ID a função é no-op: rodar `python main.py` na mão não deve sujar
 # o livro-razão com execuções que ninguém agendou nem vai cobrar.
 
+#: Dealers pulados neste run por estarem cronicamente zerados e já tentados
+#: hoje (`utils/dealer_health.py`). Saem de ``ZERADAS`` — não foram olhados.
+_DEALERS_EM_PAUSA: List[str] = []
+
+
+def _dealers_do_turno(dia: date) -> Dict[str, List[str]]:
+    """Mapa de dealers deste run, sem os crônicos já tentados hoje."""
+    from utils import dealer_health
+
+    if not dealer_health.pausa_ligada():
+        return _DEALER_KEYWORDS_MAP
+    tentar, pausados = dealer_health.separar(
+        _DEALER_KEYWORDS_MAP["Dealers"], dealer_health.carregar(), dia
+    )
+    _DEALERS_EM_PAUSA.extend(pausados)
+    if pausados:
+        logger.info(
+            f"[Dealers] {len(pausados)} em pausa neste turno (zerados há "
+            f"{dealer_health.LIMITE_ZEROS}+ tentativas, já tentados hoje): "
+            + ", ".join(pausados)
+        )
+    return {"Dealers": tentar}
+
+
+def _registrar_dealers(
+    tentados: List[str], registros: List[Dict[str, Any]], dia: date
+) -> None:
+    """Atualiza a contagem de zeros dos dealers tentados neste run."""
+    from utils import dealer_health
+
+    if not dealer_health.pausa_ligada():
+        return
+    com_dado = {str(r.get("Plataforma")) for r in registros}
+    dealer_health.salvar(
+        dealer_health.registrar(dealer_health.carregar(), tentados, com_dado, dia)
+    )
+
+
 def _plataformas_zeradas(
     plataformas_pedidas: List[str], nomes_com_dado: set
 ) -> List[str]:
@@ -1029,6 +1108,7 @@ def _plataformas_zeradas(
             dealers.extend(
                 nome for nome in _DEALER_KEYWORDS_MAP["Dealers"]
                 if nome not in nomes_com_dado and nome not in dealers
+                and nome not in _DEALERS_EM_PAUSA
             )
         elif scraper.platform_name not in nomes_com_dado:
             zeradas.append(scraper.platform_name)
@@ -1088,6 +1168,9 @@ def _bater_ponto(
             zeradas = []
         if detalhe:
             partes.append(detalhe)
+        # Só a quantidade (os nomes vão para o log): curto, cabe antes do corte.
+        if registros is not None and _DEALERS_EM_PAUSA:
+            partes.append(f"EM PAUSA: {len(_DEALERS_EM_PAUSA)} dealers")
         # Por ÚLTIMO: o detail é cortado em 1000 caracteres (heartbeat.bater) e
         # com os dealers nomeados a lista pode passar de 200. Cortar o fim da
         # lista é aceitável; cortar a evidência do scraper ("ML: ... sessão:

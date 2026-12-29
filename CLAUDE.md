@@ -80,8 +80,9 @@ python utils/session_grabber.py --site shopee
 > `production_products_most_sales` passou a responder 200 com 0 hits; a fonte
 > agora descobre a réplica de "Mais vendidos" na própria prateleira (Chrome
 > local, ordenação confirmada no controle da tela) e falha alto se não achar. As que nunca coletaram vão só para o relatório
-> (`nunca_coletaram` no JSON). O passo que falta é recadastrar
-> `RAC_Bestsellers` no agendador.
+> (`nunca_coletaram` no JSON). Desde
+> Dez/2026 roda como estágio E, depois da manhã em dia útil (em dezembro só
+> houve dado em 08, 15 e 16).
 >
 > **E somem.** Das 20 fontes de `bestsellers/config.py`, **7 não gravam uma
 > única linha**, e nunca gravaram em toda a história da tabela:
@@ -188,9 +189,8 @@ plataformas + dealers, 2 páginas, todas as keywords):
 sua janela (8–11h / 12–17h / 18–23h). Depois da coleta, cada turno roda o
 estágio C (`build_seller_offer_daily.py --heartbeat`) e o da noite também o
 estágio D (poda `history_cli.py tier --dataset all --confirm --heartbeat`).
-A tarefa `RAC_Bestsellers` não está no agendador — a coleta de Mais Vendidos
-**acontece mesmo assim** por disparo no PC (ver a seção acima); o job
-`local_bestsellers` já está no registro, o que falta é a tarefa.
+A tarefa `RAC_Bestsellers` não existe: Mais Vendidos roda como estágio E do turno
+da manhã, em dia útil (`RAC_BESTSELLERS_POS_MANHA=0` desliga).
 Setup: `scripts\setup_local_scheduler.ps1`; diagnóstico:
 `scripts\check_local_scheduler.ps1`.
 
@@ -298,6 +298,37 @@ como DEGRADADA: até 27/10/2026 ela também saía e, como zerada recente não va
 ao Telegram, o ML com sessão expirada (25–27/10) passou sem alerta. A mediana não aprende com dia
 degradado (senão o alarme se calaria sozinho). Se a checagem falhar, o
 supervisor só registra um aviso e não fica cego. `--sem-queda-volume` desliga.
+
+---
+
+## Turno longo e PC fora do ar (Dez/2026) 🆕
+
+Roteiro de retorno: `docs/RETORNO_PC_COLETOR.md`. O PC ficou desligado de 17 a
+28/12/2026 e a revisão do livro-razão mostrou defeitos que já existiam antes.
+
+**Regras duras:**
+1. **Turno e dia são do INÍCIO do run** (`main._turno_do_inicio` crava
+   `RAC_TURNO`/`RAC_DATA`). O turno do PC leva 3h30–5h; lido do relógio linha a
+   linha, a cauda (Leroy/dealers) virava o turno seguinte. Linhas de 09/11 a
+   16/12/2026 não foram corrigidas.
+2. **Fato do seller ANTES da poda.** `coletas` guarda 2 dias; dia podado sem virar
+   `seller_offer_daily` some do `seller_app`. `build_seller_offer_daily.py`
+   recomeça no último dia materializado e nunca reprocessa dia já podado (a RPC
+   apagaria o fato).
+3. **A poda tem reserva na nuvem:** `manutencao_banco.yml` (10:23 BRT) roda C e D
+   só se faltar SUCCESS do fato ou da poda de ontem para cá (`forcar=true` no
+   disparo manual ignora a guarda).
+4. **Dealer cronicamente zerado é tentado 1×/dia** (`utils/dealer_health.py`: 6
+   tentativas seguidas sem linha; `RAC_DEALER_PAUSA=0` desliga). Só em run agendado
+   (`RAC_JOB_ID`); turno em que nenhum dealer trouxe dado não conta. Pulado, entra
+   em `EM PAUSA: N dealers` no `detail` (nomes no log); tentado e vazio, em `ZERADAS`.
+5. **Amazon no horário:** `scripts/disparar_amazon.py` faz `workflow_dispatch` no
+   início do turno (exige `RAC_GH_PAT` no `.env` do PC); o cron é a reserva.
+6. **Mais Vendidos** roda encadeado à manhã (estágio E, dia útil), não em tarefa
+   própria: às 09:30 o Chrome ainda está com a coleta das 08:00. É pulado se a
+   manhã falhar ou terminar às 13h ou depois. Só roda de novo junto com uma manhã
+   refeita dentro da janela; se ele próprio falhar, não há nova tentativa no dia.
+   O supervisor cobra a ausência mesmo com `RAC_BESTSELLERS_POS_MANHA=0` (o Actions não vê o PC).
 
 ---
 

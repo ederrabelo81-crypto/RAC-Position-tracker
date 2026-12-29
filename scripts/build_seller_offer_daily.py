@@ -17,7 +17,7 @@ lidera. Sem a primeira, loja própria entra no denominador de buy box e o
 dealer aparece ganhando 100% de um campeonato que joga sozinho.
 
 Uso:
-    python scripts/build_seller_offer_daily.py                  # ontem e hoje
+    python scripts/build_seller_offer_daily.py                  # últimos 3 dias + os que faltam
     python scripts/build_seller_offer_daily.py --data 2026-09-03
     python scripts/build_seller_offer_daily.py --desde 2026-08-28
     python scripts/build_seller_offer_daily.py --so-sync        # só referências
@@ -32,7 +32,7 @@ import argparse
 import os
 import sys
 from datetime import date, timedelta
-from typing import List
+from typing import List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -200,13 +200,86 @@ def _dias(args) -> List[date]:
     return [hoje - timedelta(days=i) for i in range(_LOOKBACK_DIAS, -1, -1)]
 
 
+def _dia_extremo(client, tabela: str, recente: bool) -> Optional[date]:
+    """Dia mais antigo (ou mais recente) com linha na tabela; None se vazia."""
+    linhas = (
+        client.table(tabela).select("data").order("data", desc=recente)
+        .limit(1).execute().data
+    )
+    return date.fromisoformat(str(linhas[0]["data"])[:10]) if linhas else None
+
+
+def _tem_coleta(client, dia: date) -> bool:
+    """True se `coletas` ainda tem linha do dia.
+
+    O dia mais antigo não basta: a poda segue adiante quando um dia falha, então
+    pode restar um dia velho com buracos já podados depois dele.
+    """
+    return bool(
+        client.table("coletas").select("data").eq("data", dia.isoformat())
+        .limit(1).execute().data
+    )
+
+
+def ajustar_dias(
+    dias: List[date],
+    primeiro_coletas: Optional[date],
+    ultimo_fato: Optional[date],
+    janela_padrao: bool,
+) -> List[date]:
+    """Recupera dias que faltam no fato e protege os que já saíram de `coletas`.
+
+    * **Recupera** (só na janela padrão): o PC coletor ficou desligado de 17 a
+      28/12/2026 e a Amazon do Actions seguiu gravando em `coletas`. "Ontem e
+      hoje" não alcançaria esses dias, e a poda da noite os apagaria do banco
+      sem nunca terem virado fato. A janela recomeça no último dia
+      materializado — inclusive, porque ele pode ter fechado sem a Amazon tardia.
+    * **Protege** (sempre): `refresh_seller_offer_daily` apaga do fato o que não
+      acha em `coletas`. Dia anterior ao mais antigo de `coletas` já foi podado;
+      reprocessá-lo zeraria o histórico do lojista.
+
+    Args:
+        dias: Dias pedidos, em ordem crescente.
+        primeiro_coletas: Dia mais antigo ainda em `coletas`.
+        ultimo_fato: Dia mais recente em `seller_offer_daily`.
+        janela_padrao: False quando o operador escolheu os dias.
+
+    Returns:
+        Dias a materializar, em ordem crescente (vazio se `coletas` está vazia).
+    """
+    if primeiro_coletas is None or not dias:
+        return []
+    if janela_padrao:
+        inicio = min(dias[0], ultimo_fato or primeiro_coletas)
+        dias = [inicio + timedelta(days=i) for i in range((dias[-1] - inicio).days + 1)]
+    return [dia for dia in dias if dia >= primeiro_coletas]
+
+
 def _executar(client, args) -> int:
     """Sincroniza referências, materializa os dias pedidos e devolve o total de ofertas."""
     sincronizar_referencias(client)
     if args.so_sync:
         return 0
+    pedidos = _dias(args)
+    padrao = not (args.data or args.desde)
+    ultimo_fato = _dia_extremo(client, "seller_offer_daily", recente=True)
+    dias = ajustar_dias(
+        pedidos, _dia_extremo(client, "coletas", recente=False), ultimo_fato, padrao
+    )
+    dias = [d for d in dias if _tem_coleta(client, d)]
+    # Do primeiro dia pedido OU do último fato: a lacuna antiga que a poda já levou
+    # não volta, e isso precisa aparecer no log.
+    inicio = min(pedidos[0], ultimo_fato or pedidos[0]) if padrao else pedidos[0]
+    janela = [inicio + timedelta(days=i) for i in range((pedidos[-1] - inicio).days + 1)]
+    ausentes = [d.isoformat() for d in janela if d not in dias]
+    if ausentes:
+        logger.warning(
+            f"Dia(s) sem linha em `coletas`, fato não alterado: {', '.join(ausentes)}"
+        )
+    if len(dias) > len(pedidos):
+        logger.info(f"Recuperando dias sem fato: {dias[0]} → {dias[-1]}")
     total = 0
-    for dia in _dias(args):
+    for dia in dias:
         total += materializar(client, dia)
     return total
 
