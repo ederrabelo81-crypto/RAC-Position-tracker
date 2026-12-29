@@ -50,26 +50,32 @@ set /a PINGS=RAC_ESPERA_LOG_S+1
 
 :: Bloco unico: parseado por completo antes do pull rodar (nao usar :: aqui
 :: dentro - comentario :: quebra o parse de blocos entre parenteses).
-:: !ERRORLEVEL!: dentro do for, "exit /b" sozinho devolveria 0 numa coleta que falhou.
+:: RC guarda o exit da coleta: "exit /b" dentro do for devolvia 0 numa coleta que
+:: falhou. O bloco de fora mantem tudo parseado antes do git pull.
 setlocal enabledelayedexpansion
-for /l %%N in (1,1,360) do (
+set "RC="
 (
-    echo [%DATE% %TIME%] [agendado] === inicio: args=%* ===
+for /l %%N in (1,1,360) do if not defined RC (
+(
+    echo [%DATE% !TIME!] [agendado] === inicio: args=%* ===
     if "%RAC_NO_SELFUPDATE%"=="1" (
-        echo [%DATE% %TIME%] [agendado] self-update pulado [RAC_NO_SELFUPDATE=1]
+        echo [%DATE% !TIME!] [agendado] self-update pulado [RAC_NO_SELFUPDATE=1]
     ) else (
-        echo [%DATE% %TIME%] [agendado] git pull --ff-only origin main
+        echo [%DATE% !TIME!] [agendado] git pull --ff-only origin main
         git pull --ff-only origin main
-        if errorlevel 1 echo [%DATE% %TIME%] [agendado] AVISO: git pull falhou - seguindo com codigo local
+        if errorlevel 1 echo [%DATE% !TIME!] [agendado] AVISO: git pull falhou - seguindo com codigo local
     )
-    if not exist "%~dp0local_scheduled_collect.bat" (
-        echo [%DATE% %TIME%] [agendado] ERRO: local_scheduled_collect.bat nao encontrado - rode scripts\sync_windows.bat
-        exit /b 1
+    if exist "%~dp0local_scheduled_collect.bat" (
+        call "%~dp0local_scheduled_collect.bat" %*
+        set "RC=!ERRORLEVEL!"
+    ) else (
+        echo [%DATE% !TIME!] [agendado] ERRO: local_scheduled_collect.bat nao encontrado - rode scripts\sync_windows.bat
+        set "RC=1"
     )
-    call "%~dp0local_scheduled_collect.bat" %*
-    exit /b !ERRORLEVEL!
 ) >> "%BASE_DIR%\logs\scheduler.log" 2>&1
-ping -n %PINGS% 127.0.0.1 >nul
+if not defined RC ping -n %PINGS% 127.0.0.1 >nul
 )
+if defined RC exit /b !RC!
 echo [run_local_scheduled] desisti: outro turno segurou o log por 2h
 exit /b 1
+)
