@@ -204,15 +204,16 @@ function New-RacLogonTrigger {
 # (desligado), roda assim que possivel. RestartCount/Interval: retenta se a
 # execucao falhar (ex.: pull/coleta com erro transiente). IgnoreNew: os gatilhos
 # de horario e de logon podem coincidir - nao empilha instancias.
-# Limite de 5h por turno (era 4h ate Out/2026). O Task Scheduler MATA a tarefa
+# Limite de 10h = ate 5h na fila do lancador (run_local_scheduled.bat) + 5h de
+# coleta (era 5h ate Dez/2026 e 4h ate Out/2026). O Task Scheduler MATA a tarefa
 # no limite - e o processo morto nao chega ao estagio C (materializacao do
 # seller_app). Em 14/10/2026 a coleta da manha terminou com SUCESSO em 4h04min
 # (ML lento sob bloqueio antibot) e foi encerrada antes de materializar: o
 # Track Position Seller ficou sem o dia inteiro. A repescagem do ML no fim do
 # turno (RAC_RETRY_COOLDOWN_MIN, padrao 30 min) tambem alonga o run. Nos
-# horarios normais (8/14/20h) os turnos continuam sem sobrepor (8+5=13<14;
-# 14+5=19<20). check_local_scheduler.ps1 avisa se o registro ainda for o antigo.
-$TaskTimeLimitHours = 5
+# horarios normais (8/14/20h) os turnos nao se sobrepoem (coleta de ate 5h) e,
+# se um atrasar, o seguinte espera na fila. check_local_scheduler.ps1 avisa se o registro ainda for o antigo.
+$TaskTimeLimitHours = 10
 $AllPlatforms = "ML+Amazon+Magalu+CB+GoogleShopping+Leroy+Shopee+dealers"
 
 Write-Host "Registrando: RAC_Local_Manha (08:00 diario + catch-up no logon)" -ForegroundColor Cyan

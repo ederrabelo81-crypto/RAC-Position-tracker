@@ -185,6 +185,13 @@ class TestLoginSemDebug:
         assert slp._login_sem_debug(9222, tmp_path, "mercadolivre") is False
         assert ch["close"] == 0 and ch["spawn"] == []
 
+    def test_aceita_aspas_so_no_caminho(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(
+            slp, "cdp_command_line", lambda port: f'chrome --user-data-dir="{tmp_path}" --x'
+        )
+        assert slp._porta_e_do_perfil(9222, tmp_path) is True
+        assert slp._porta_e_do_perfil(9222, tmp_path.parent) is False
+
     def test_reconhece_a_coleta_na_lista_de_processos(self, monkeypatch):
         class _R:
             stdout = ""
@@ -194,7 +201,7 @@ class TestLoginSemDebug:
             ("python  main.py --platforms ml magalu --pages 2", True),
             (r'"C:\x y\.venv\Scripts\python.exe" scripts\collect_bestsellers.py', True),
             ("python scripts/setup_local_profile.py --site mercadolivre", False),
-            ("", False),
+            ("", True),  # consulta falhou: na dúvida, não fecha
         ):
             _R.stdout = linha
             assert slp._coleta_em_andamento() is esperado, linha

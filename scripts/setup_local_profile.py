@@ -504,14 +504,14 @@ def _porta_e_do_perfil(port: int, profile_dir: Path) -> bool:
     pasta = os.path.normcase(str(profile_dir)).rstrip("/\\")
     # O que vem depois do caminho tem de encerrar o argumento: `chrome_profile`
     # não pode casar com `chrome_profile_2`.
-    return re.search(re.escape(f"--user-data-dir={pasta}") + r"[/\\]?(\"|\s|$)", linha) is not None
+    return re.search(r'--user-data-dir="?' + re.escape(pasta) + r'[/\\]?("|\s|$)', linha) is not None
 
 
 def _coleta_em_andamento() -> bool:
     """True se há um `main.py`/`collect_bestsellers.py` rodando nesta máquina.
 
-    Fechar o Chrome derrubaria essa coleta, que só grava no fim. Sem conseguir
-    listar os processos, devolve False (o usuário ainda vê o aviso na tela).
+    Fechar o Chrome derrubaria essa coleta, que só grava no fim. Por isso, sem
+    conseguir listar os processos, devolve True: na dúvida, não fecha.
     """
     if os.name == "nt":
         cmd = [
@@ -523,10 +523,14 @@ def _coleta_em_andamento() -> bool:
         cmd = ["ps", "-eo", "args"]
     try:
         saida = subprocess.run(
-            cmd, capture_output=True, text=True, errors="replace", timeout=30
+            cmd, capture_output=True, text=True, errors="replace", timeout=30,
+            check=True,
         ).stdout
     except (OSError, subprocess.SubprocessError):
-        return False
+        return True
+    # Este próprio script é um processo Python: lista vazia é falha da consulta.
+    if not saida.strip():
+        return True
     return any(
         re.match(r"(\".*|\S*)python\S*\s.*\b(main|collect_bestsellers)\.py\b", linha, re.I)
         for linha in saida.splitlines()
@@ -563,8 +567,9 @@ def _login_sem_debug(port: int, profile_dir: Path, site: str) -> bool:
         # Por último: identificar o perfil leva segundos, e um turno pode começar aí.
         if _coleta_em_andamento():
             print(
-                "\n  ❌ Há uma coleta rodando nesta máquina, e o login precisa fechar o\n"
-                "     Chrome que ela usa. Espere terminar (ou interrompa) e rode de novo."
+                "\n  ❌ Há uma coleta rodando (ou não consegui conferir), e o login\n"
+                "     fecharia o Chrome que ela usa. Espere terminar; sem coleta, feche o\n"
+                "     Chrome do perfil à mão e rode de novo."
             )
             return False
         print(
