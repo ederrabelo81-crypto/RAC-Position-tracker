@@ -325,6 +325,38 @@ def close_chrome_via_cdp(port: int, timeout_s: float = 15.0) -> bool:
     return cdp_endpoint_if_up(port) is None
 
 
+def cdp_command_line(port: int) -> str:
+    """
+    Linha de comando do Chrome que atende a porta de debug ("" se não souber).
+
+    É o único jeito de saber QUAL perfil está atrás da porta: o Chrome só grava
+    ``DevToolsActivePort`` quando a porta é automática (``=0``), e a coleta usa
+    porta fixa.
+    """
+    if cdp_endpoint_if_up(port) is None:
+        return ""
+    sync_playwright, _ = _import_sync_playwright()
+    if sync_playwright is None:
+        return ""
+    pw = None
+    try:
+        pw = sync_playwright().start()
+        browser = pw.chromium.connect_over_cdp(
+            f"http://127.0.0.1:{port}", timeout=15_000
+        )
+        info = browser.new_browser_cdp_session().send("SystemInfo.getInfo")
+        return str(info.get("commandLine") or "")
+    except Exception as exc:
+        logger.debug(f"[LocalBrowser] SystemInfo.getInfo: {type(exc).__name__}: {exc}")
+        return ""
+    finally:
+        try:
+            if pw is not None:
+                pw.stop()
+        except Exception:
+            pass
+
+
 def _import_sync_playwright() -> Tuple[Optional[Any], str]:
     """Resolve ``sync_playwright``, preferindo o fork rebrowser-playwright.
 

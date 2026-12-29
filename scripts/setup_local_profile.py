@@ -56,6 +56,8 @@ Depois de logar, rode a coleta:
 
 import argparse
 import os
+import re
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -75,6 +77,7 @@ except Exception:
     pass
 
 from scrapers.local_browser import (  # noqa: E402
+    cdp_command_line,
     cdp_endpoint_if_up,
     close_chrome_via_cdp,
     find_chrome_exe,
@@ -491,16 +494,43 @@ def _porta_e_do_perfil(port: int, profile_dir: Path) -> bool:
     """
     True se o Chrome na porta é o do perfil dedicado.
 
-    O `/json/version` não diz qual perfil está por trás da porta; o Chrome, ao
-    abrir a porta de debug, grava ``<perfil>/DevToolsActivePort`` com o número
-    dela na 1ª linha. Sem isso, o setup fecharia qualquer Chrome de debug que
-    estivesse ocupando a 9222 (revisão do PR #439).
+    Compara o ``--user-data-dir`` da linha de comando do próprio Chrome. Até
+    29/12/2026 lia ``DevToolsActivePort``, que o Chrome não grava com porta
+    fixa: o Chrome da coleta era sempre tratado como estranho e o login do ML
+    nunca abria. A pasta é comparada sem diferenciar maiúsculas no Windows (a
+    tarefa agendada usa ``downloads``; o terminal, ``Downloads``).
     """
+    linha = os.path.normcase(cdp_command_line(port))
+    pasta = os.path.normcase(str(profile_dir)).rstrip("/\\")
+    # O que vem depois do caminho tem de encerrar o argumento: `chrome_profile`
+    # não pode casar com `chrome_profile_2`.
+    return re.search(re.escape(f"--user-data-dir={pasta}") + r"[/\\]?(\"|\s|$)", linha) is not None
+
+
+def _coleta_em_andamento() -> bool:
+    """True se há um `main.py`/`collect_bestsellers.py` rodando nesta máquina.
+
+    Fechar o Chrome derrubaria essa coleta, que só grava no fim. Sem conseguir
+    listar os processos, devolve False (o usuário ainda vê o aviso na tela).
+    """
+    if os.name == "nt":
+        cmd = [
+            "powershell", "-NoProfile", "-Command",
+            "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" "
+            "| ForEach-Object { $_.CommandLine }",
+        ]
+    else:
+        cmd = ["ps", "-eo", "args"]
     try:
-        linhas = (Path(profile_dir) / "DevToolsActivePort").read_text().splitlines()
-        return bool(linhas) and linhas[0].strip() == str(port)
-    except OSError:
+        saida = subprocess.run(
+            cmd, capture_output=True, text=True, errors="replace", timeout=30
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
         return False
+    return any(
+        re.match(r"(\".*|\S*)python\S*\s.*\b(main|collect_bestsellers)\.py\b", linha, re.I)
+        for linha in saida.splitlines()
+    )
 
 
 def _login_sem_debug(port: int, profile_dir: Path, site: str) -> bool:
@@ -523,6 +553,12 @@ def _login_sem_debug(port: int, profile_dir: Path, site: str) -> bool:
     """
     cfg = SITES[site]
     if cdp_endpoint_if_up(port) is not None:
+        if _coleta_em_andamento():
+            print(
+                "\n  ❌ Há uma coleta rodando nesta máquina, e o login precisa fechar o\n"
+                "     Chrome que ela usa. Espere terminar (ou interrompa) e rode de novo."
+            )
+            return False
         if not _porta_e_do_perfil(port, profile_dir):
             print(
                 f"\n  ❌ A porta {port} está com um Chrome de debug que NÃO é o do\n"
