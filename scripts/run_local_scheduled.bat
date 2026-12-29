@@ -50,6 +50,8 @@ set /a PINGS=RAC_ESPERA_LOG_S+1
 
 :: Bloco unico: parseado por completo antes do pull rodar (nao usar :: aqui
 :: dentro - comentario :: quebra o parse de blocos entre parenteses).
+:: !ERRORLEVEL!: dentro do for, "exit /b" sozinho devolveria 0 numa coleta que falhou.
+setlocal enabledelayedexpansion
 for /l %%N in (1,1,360) do (
 (
     echo [%DATE% %TIME%] [agendado] === inicio: args=%* ===
@@ -65,7 +67,7 @@ for /l %%N in (1,1,360) do (
         exit /b 1
     )
     call "%~dp0local_scheduled_collect.bat" %*
-    exit /b
+    exit /b !ERRORLEVEL!
 ) >> "%BASE_DIR%\logs\scheduler.log" 2>&1
 ping -n %PINGS% 127.0.0.1 >nul
 )
