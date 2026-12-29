@@ -65,3 +65,16 @@ jobs:
       - name: Rodar a suíte
         # Os mesmos três caminhos que o CLAUDE.md manda rodar localmente.
         run: pytest tests/ pricetrack_api/tests pricetrack_importer/tests pricetrack_dashboard/tests -q
+
+  lancador-windows:
+    # Os .bat do PC coletor só podem ser provados num cmd.exe de verdade.
+    name: Lançador agendado (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pytest
+      - run: pytest tests/test_launcher_windows.py -q --noconftest -p no:cacheprovider
