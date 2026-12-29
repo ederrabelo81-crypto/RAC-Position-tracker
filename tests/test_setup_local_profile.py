@@ -170,7 +170,34 @@ class TestLoginSemDebug:
         monkeypatch.setattr(slp, "spawn_chrome", _spawn)
         monkeypatch.setattr(slp.time, "sleep", lambda s: None)
         monkeypatch.setattr("builtins.input", lambda *a: "")
+        monkeypatch.setattr(slp, "_coleta_em_andamento", lambda: False)
         return chamadas
+
+    @staticmethod
+    def _perfil_na_porta(monkeypatch, pasta):
+        linha = f'"C:\\chrome.exe" --remote-debugging-port=9222 "--user-data-dir={pasta}" --no-first-run'
+        monkeypatch.setattr(slp, "cdp_command_line", lambda port: linha)
+
+    def test_nao_fecha_o_chrome_com_coleta_rodando(self, monkeypatch, tmp_path):
+        ch = self._base(monkeypatch, _FakeProc(), cdp_up=True)
+        self._perfil_na_porta(monkeypatch, tmp_path)
+        monkeypatch.setattr(slp, "_coleta_em_andamento", lambda: True)
+        assert slp._login_sem_debug(9222, tmp_path, "mercadolivre") is False
+        assert ch["close"] == 0 and ch["spawn"] == []
+
+    def test_reconhece_a_coleta_na_lista_de_processos(self, monkeypatch):
+        class _R:
+            stdout = ""
+
+        monkeypatch.setattr(slp.subprocess, "run", lambda *a, **k: _R)
+        for linha, esperado in (
+            ("python  main.py --platforms ml magalu --pages 2", True),
+            (r'"C:\x y\.venv\Scripts\python.exe" scripts\collect_bestsellers.py', True),
+            ("python scripts/setup_local_profile.py --site mercadolivre", False),
+            ("", False),
+        ):
+            _R.stdout = linha
+            assert slp._coleta_em_andamento() is esperado, linha
 
     def test_ml_marcado_para_logar_sem_debug(self):
         assert slp.SITES["mercadolivre"].get("login_sem_debug") is True
@@ -190,7 +217,7 @@ class TestLoginSemDebug:
 
     def test_fecha_o_chrome_de_debug_antes(self, monkeypatch, tmp_path):
         ch = self._base(monkeypatch, _FakeProc(), cdp_up=True)
-        (tmp_path / "DevToolsActivePort").write_text("9222\n/devtools/browser/x")
+        self._perfil_na_porta(monkeypatch, tmp_path)
         monkeypatch.setattr(slp, "_wait_process_exit", lambda p, s: s != 3)
         assert slp._login_sem_debug(9222, tmp_path, "mercadolivre") is True
         assert ch["close"] == 1
@@ -201,14 +228,14 @@ class TestLoginSemDebug:
     def test_nao_fecha_chrome_de_outro_perfil(self, monkeypatch, tmp_path):
         # porta ocupada por um Chrome de debug que não é o do perfil
         ch = self._base(monkeypatch, _FakeProc(), cdp_up=True)
-        (tmp_path / "DevToolsActivePort").write_text("9333\n/devtools/browser/x")
+        self._perfil_na_porta(monkeypatch, f"{tmp_path}_2")
         assert slp._login_sem_debug(9222, tmp_path, "mercadolivre") is False
         assert ch["close"] == 0
         assert ch["spawn"] == []
 
     def test_nao_abre_se_nao_conseguiu_fechar_o_de_debug(self, monkeypatch, tmp_path):
         ch = self._base(monkeypatch, _FakeProc(), cdp_up=True, fecha_ok=False)
-        (tmp_path / "DevToolsActivePort").write_text("9222\n/devtools/browser/x")
+        self._perfil_na_porta(monkeypatch, tmp_path)
         assert slp._login_sem_debug(9222, tmp_path, "mercadolivre") is False
         assert ch["spawn"] == []
 
