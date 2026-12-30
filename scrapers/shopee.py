@@ -52,6 +52,10 @@ from scrapers.playwright_runtime import is_target_closed
 _SHOPEE_BASE = "https://shopee.com.br"
 _SHOPEE_API = f"{_SHOPEE_BASE}/api/v4/search/search_items"
 _ITEMS_PER_PAGE = 60
+# Abaixo disto a página é a última. Não exigir 60 cheios: em 29/12/2026 a busca
+# passou a devolver no máximo 40 por página e a 2ª deixou de ser pedida (coleta
+# caiu ~60%). Página vazia já encerra a keyword logo acima.
+_MIN_ITEMS_FOR_NEXT_PAGE = _ITEMS_PER_PAGE // 2
 _API_TIMEOUT = 12
 _RETRY_ATTEMPTS = 3
 # Throttle agressivo: Shopee rate-limita rápido por IP.
@@ -406,10 +410,11 @@ class ShopeeScraper(BaseScraper):
             all_records.extend(best_records)
             logger.info(
                 f"[{self.platform_name}] Pág {page+1}/{page_limit}: "
-                f"{len(best_records)} produtos (browser local)"
+                f"{len(best_records)} produtos (de {[len(d.get('items') or []) for d in captured]} "
+                "retornados; browser local)"
             )
 
-            if len(best_items) < _ITEMS_PER_PAGE:
+            if len(best_items) < _MIN_ITEMS_FOR_NEXT_PAGE:
                 break
             time.sleep(random.uniform(*_INTER_PAGE_DELAY))
 
@@ -1051,7 +1056,7 @@ class ShopeeScraper(BaseScraper):
                 f"{len(records)} produtos (de {len(items)} retornados)"
             )
 
-            if len(items) < _ITEMS_PER_PAGE:
+            if len(items) < _MIN_ITEMS_FOR_NEXT_PAGE:
                 break
             time.sleep(random.uniform(*_INTER_PAGE_DELAY))
 

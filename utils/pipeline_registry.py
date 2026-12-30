@@ -653,7 +653,7 @@ JOBS: Tuple[JobSpec, ...] = (
         observacao=(
             "Roda encadeado, não em tarefa própria às 09:30: usa o mesmo Chrome "
             "da coleta das 08:00, que ainda está em curso nesse horário. Começa "
-            "por volta de 11:30–12:30 e é pulado se a manhã passar das 13h."
+            "por volta de 11:30–12:30 e é pulado se a manhã passar das 14h."
         ),
     ),
     # ── Consumidor externo ─────────────────────────────────────────────────

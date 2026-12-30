@@ -326,7 +326,7 @@ Roteiro de retorno: `docs/RETORNO_PC_COLETOR.md`. O PC ficou desligado de 17 a
    início do turno (exige `RAC_GH_PAT` no `.env` do PC); o cron é a reserva.
 6. **Mais Vendidos** roda encadeado à manhã (estágio E, dia útil), não em tarefa
    própria: às 09:30 o Chrome ainda está com a coleta das 08:00. É pulado se a
-   manhã falhar ou terminar às 13h ou depois. Só roda de novo junto com uma manhã
+   manhã falhar ou terminar às 14h ou depois. Só roda de novo junto com uma manhã
    refeita dentro da janela; se ele próprio falhar, não há nova tentativa no dia.
    O supervisor cobra a ausência mesmo com `RAC_BESTSELLERS_POS_MANHA=0` (o Actions não vê o PC).
 
