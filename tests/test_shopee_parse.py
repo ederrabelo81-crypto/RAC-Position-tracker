@@ -355,8 +355,8 @@ class TestProximaPagina:
     def _coletar(scraper, monkeypatch, por_pagina):
         pedidas = []
 
-        def fetch(keyword, page):
-            pedidas.append(page)
+        def fetch(keyword, page, newest=None):
+            pedidas.append(newest)
             base = page * 100
             return {"items": [
                 {"item_basic": _item_fields(itemid=base + i)} for i in range(por_pagina[page])
@@ -369,9 +369,13 @@ class TestProximaPagina:
 
     def test_pagina_de_40_pede_a_segunda(self, scraper, monkeypatch):
         pedidas, recs = self._coletar(scraper, monkeypatch, [40, 40])
-        assert pedidas == [0, 1]
+        assert pedidas == [0, 40]  # continua do 41º, sem pular 41–60
         assert [r["Posição Geral"] for r in recs] == list(range(1, 81))
 
     def test_pagina_curta_encerra(self, scraper, monkeypatch):
-        pedidas, _ = self._coletar(scraper, monkeypatch, [19, 40])
+        pedidas, _ = self._coletar(scraper, monkeypatch, [29, 40])
         assert pedidas == [0]
+
+    def test_limite_de_30_pede_a_segunda(self, scraper, monkeypatch):
+        pedidas, _ = self._coletar(scraper, monkeypatch, [30, 30])
+        assert pedidas == [0, 30]

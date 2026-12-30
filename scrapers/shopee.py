@@ -29,6 +29,7 @@ o browser por keyword.
 import json
 import math
 import random
+import re
 import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote_plus
@@ -285,6 +286,9 @@ class ShopeeScraper(BaseScraper):
                 # por items truthy classificaria uma busca vazia legítima como
                 # "sem resposta" (bloqueio) e incrementaria o circuit breaker.
                 if isinstance(data, dict) and "items" in data:
+                    # Só para o log: a partir de que item o site pediu a página.
+                    m = re.search(r"[?&]newest=(\d+)", response.url)
+                    data["_newest"] = m.group(1) if m else "?"
                     self._captured_search.append(data)
             except Exception:
                 pass
@@ -411,7 +415,7 @@ class ShopeeScraper(BaseScraper):
             logger.info(
                 f"[{self.platform_name}] Pág {page+1}/{page_limit}: "
                 f"{len(best_records)} produtos (de {[len(d.get('items') or []) for d in captured]} "
-                "retornados; browser local)"
+                f"retornados, newest={[d.get('_newest') for d in captured]}; browser local)"
             )
 
             if len(best_items) < _MIN_ITEMS_FOR_NEXT_PAGE:
@@ -506,7 +510,8 @@ class ShopeeScraper(BaseScraper):
     # ------------------------------------------------------------------
 
     def _fetch_page(
-        self, keyword: str, page: int, by: str = "relevancy"
+        self, keyword: str, page: int, by: str = "relevancy",
+        newest: Optional[int] = None,
     ) -> Optional[dict]:
         """
         Uma página do `search_items`.
@@ -514,6 +519,7 @@ class ShopeeScraper(BaseScraper):
         Args:
             keyword: termo buscado.
             page:    página 0-based (a API pagina por `newest`).
+            newest:  item inicial; None = página × 60.
             by:      critério de ordenação. "relevancy" é o da SERP monitorada
                      por keyword; "sales" é a ordenação por vendas usada pela
                      coleta de mais vendidos. São universos DIFERENTES e não
@@ -521,7 +527,8 @@ class ShopeeScraper(BaseScraper):
                      17 de 55 posições e melhor rank #4; pela ordenação de
                      vendas, 1 de 35 e rank #14 (08/08/2026).
         """
-        newest = page * _ITEMS_PER_PAGE
+        if newest is None:
+            newest = page * _ITEMS_PER_PAGE
         params = {
             "by": by,
             "keyword": keyword,
@@ -1030,8 +1037,11 @@ class ShopeeScraper(BaseScraper):
             )
 
         all_records = []
+        cursor = 0
         for page in range(page_limit):
-            data = self._fetch_page(keyword, page)
+            # Avança pelo que veio, não por 60 fixos: com páginas de 40, os
+            # itens 41–60 ficariam de fora.
+            data = self._fetch_page(keyword, page, newest=cursor)
             if data is None:
                 break
 
@@ -1051,6 +1061,7 @@ class ShopeeScraper(BaseScraper):
                 break
             self._maybe_dump_hollow_parse(keyword, page, items, records)
             all_records.extend(records)
+            cursor += len(items)
             logger.info(
                 f"[{self.platform_name}] Pág {page+1}/{page_limit}: "
                 f"{len(records)} produtos (de {len(items)} retornados)"
