@@ -20,9 +20,11 @@ name: Watchdog de Coleta
 # no exit 2 antes de perguntar qualquer coisa. Agora ele checa o frio PRIMEIRO
 # e alerta mesmo sem banco.
 #
-# Horário: 23:30 UTC = 20:30 BRT, depois da coleta da noite (21:00 BRT roda em
-# 00:00 UTC do dia seguinte; a de abertura, 10:00 BRT, já passou). Assim o
-# relatório cobre o dia inteiro que está fechando.
+# Horário: 05:17 UTC = 02:17 BRT, conferindo o DIA ANTERIOR (já fechado). Até
+# 31/12/2026 rodava 20:30 BRT sobre "hoje": o turno da noite termina ~01:45 e o
+# cron atrasa horas, então o run passava da meia-noite, olhava um dia recém-aberto
+# e falhava toda noite com zero em tudo. O dia sai do cron (utils/cron_schedule),
+# não do relógio, para o atraso não trocar a data.
 #
 # Exit codes do script (viram o status do job):
 #   0 — todas as plataformas críticas PASS
@@ -50,7 +52,7 @@ name: Watchdog de Coleta
 
 on:
   schedule:
-    - cron: '30 23 * * *'   # 20:30 BRT — depois da coleta de abertura e antes da virada
+    - cron: '17 5 * * *'   # 02:17 BRT — depois do turno da noite (~01:45); confere a véspera
   workflow_dispatch:
     inputs:
       data:
@@ -58,7 +60,7 @@ on:
         required: false
         default: ''
       turno:
-        description: 'Turno específico (Abertura | Fechamento). Vazio = ambos.'
+        description: 'Turno específico (Abertura | Tarde | Fechamento). Vazio = todos.'
         required: false
         default: ''
 
@@ -126,8 +128,15 @@ jobs:
           GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+          # Vazio no disparo manual (que confere hoje, ou a data informada).
+          CRON: ${{ github.event.schedule }}
         run: |
+          set -euo pipefail
           ARGS=""
+          if [ -n "$CRON" ]; then
+            PREVISTO=$(python -m utils.cron_schedule "$CRON")
+            ARGS="--data $(date -d "$PREVISTO -1 day" +%F)"
+          fi
           if [ -n "${{ github.event.inputs.data }}" ]; then
             ARGS="$ARGS --data ${{ github.event.inputs.data }}"
           fi

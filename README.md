@@ -79,7 +79,7 @@ app.py (🏠 Cockpit do Trade + 22 páginas) · seller_app/ (lojista) · pricetr
 | **GitHub Actions** — `collect_amazon_sellers.yml` | **Amazon-only**, abrindo o PDP de cada item para ler a buy box | 08:07 / 14:07 / 20:07 (+ resgate às :47) |
 | **GitHub Actions** — `pricetrack_daily.yml` | Import do PriceTrack D-1 (+ subcategoria do produto) e auto-heal | 00:01, 04:20, 05:20 (escada de tentativas) — o cron do Actions chega a atrasar ~7 h |
 | **GitHub Actions** — `clima_daily.yml` | Radar meteorológico (Open-Meteo, 17 cidades) → `clima_diario` | 05:47 |
-| **GitHub Actions** — `pipeline_guard.yml` / `watchdog.yml` | Supervisor de execução / validação de dado | 06:35, 12:35, 22:35 / 20:30 |
+| **GitHub Actions** — `pipeline_guard.yml` / `watchdog.yml` | Supervisor de execução / validação de dado | 06:35, 12:35, 22:35 / 02:17 (véspera) |
 | **PC coletor** — `RAC_Briefing_0700` | Briefing diário (Claude Code headless → Notion + painel estático) | 07:00 |
 | Oracle VM | ⏸️ standby — não coleta | — |
 
@@ -580,7 +580,7 @@ derruba a coleta (espelho em `logs/heartbeat.jsonl`).
 | `pricetrack_discovery.yml` | **só manual** | Descoberta só leitura do export PriceTrack (relatório no resumo do run) |
 | `clima_daily.yml` | cron 05:47 BRT + manual (`backfill=true`) | Radar meteorológico → `clima_diario` |
 | `pipeline_guard.yml` | cron 06:35 / 12:35 / 22:35 BRT | Supervisor de execução (`pipeline_watch`, portão do briefing) |
-| `watchdog.yml` | cron 20:30 BRT | Validação de dado (`daily_status_check.py`) |
+| `watchdog.yml` | cron 02:17 BRT | Validação de dado da véspera (`daily_status_check.py`) |
 | `collect.yml` | **só manual** | Backup de coleta (cron desligado desde Set/2026) |
 
 O cron do Actions é *best effort* e tem atrasado horas (o degrau das 00:01

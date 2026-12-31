@@ -5,8 +5,8 @@ name: Guardião da Pipeline
 #
 # Por que este workflow existe
 # ----------------------------
-# O `watchdog.yml` pergunta "o dado chegou?" às 20:30 BRT. Isso é tarde demais
-# para o briefing das 07:00 e cego para a pergunta que faltava: "quem prometeu
+# O `watchdog.yml` pergunta "o dado chegou?" às 02:17 BRT, sobre a véspera. É cego
+# para a pergunta que faltava: "quem prometeu
 # rodar e não rodou?". Três incidentes de agosto/2026 passaram por essa fresta:
 #
 #   • 27/08 — o import do PriceTrack (cron 09:00 UTC) só começou 19:18 UTC. O

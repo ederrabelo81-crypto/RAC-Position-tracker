@@ -181,7 +181,7 @@ diário (e Telegram com `--notificar`); `python scripts/collect_bestsellers.py
 genérico e o registro em `SOURCE_CLASSES` se resolvem sozinhos, sem novo
 arquivo.
 
-**Agendamento Windows (Task Scheduler) — atual (Set/2026):** três tarefas de
+**Agendamento Windows (Task Scheduler) — atual (Dez/2026):** três tarefas de
 coleta de oferta/posição, todas rodando a varredura completa (todas as
 plataformas, 2 páginas, todas as keywords; dealers só 1×/dia e 1 página — ver
 "Turno longo e PC fora do ar", regra 4):
@@ -1131,7 +1131,7 @@ rac-position-tracker/
 │   ├── collect_amazon_sellers.yml  # 🆕 Amazon-only, 3 turnos, PDP → buy box → seller_app
 │   ├── pricetrack_daily.yml     # Import PriceTrack D-1 (00:01/04:20/05:20 BRT)
 │   ├── pipeline_guard.yml       # Supervisor de execução (06:35/12:35/22:35 BRT)
-│   ├── watchdog.yml             # Validação de dado (20:30 BRT)
+│   ├── watchdog.yml             # Validação de dado do dia anterior (02:17 BRT)
 │   ├── clima_daily.yml          # 🆕 Radar meteorológico (05:47 BRT) → clima_diario
 │   ├── nubimetrics_daily.yml    # 🆕 Sell-out ML (10:43 BRT) → nubi_* (Nubimetrics MCP)
 │   └── collect.yml              # Backup de coleta (manual dispatch only)

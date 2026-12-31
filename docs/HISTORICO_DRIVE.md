@@ -181,7 +181,7 @@ CSVs reimportar.
 
 ### Verificação diária (automática)
 
-O watchdog (`.github/workflows/watchdog.yml`, 20:30 BRT) checa o frio junto com
+O watchdog (`.github/workflows/watchdog.yml`, 02:17 BRT, sobre a véspera) checa o frio junto com
 o Supabase e alerta no Telegram:
 
 ```bash

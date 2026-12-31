@@ -294,7 +294,7 @@ jobs:
       # ── 11. Alerta de falha ────────────────────────────────────────────────
       # Doze coletas agendadas morreram entre 26 e 31/07/2026 e o único sinal
       # foi o X vermelho na aba Actions, que ninguém abre todo dia. O watchdog
-      # das 20:30 BRT olha se o DADO chegou; este passo avisa que o JOB caiu —
+      # diário olha se o DADO chegou; este passo avisa que o JOB caiu —
       # são falhas diferentes e a segunda precede a primeira em várias horas.
       #
       # Envio direto pela Bot API: um passo de notificação não pode depender do
