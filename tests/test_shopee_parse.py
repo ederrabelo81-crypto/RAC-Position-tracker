@@ -346,3 +346,36 @@ class TestSponsoredDetection:
         assert org["Posição Patrocinada"] is None
         # posição geral segue contígua na SERP para ambos
         assert {r["Posição Geral"] for r in recs} == {1, 2}
+
+
+class TestProximaPagina:
+    """29/12/2026: a busca passou a trazer 40 itens e a página 2 sumiu."""
+
+    @staticmethod
+    def _coletar(scraper, monkeypatch, por_pagina):
+        pedidas = []
+
+        def fetch(keyword, page, newest=None):
+            pedidas.append(newest)
+            base = page * 100
+            return {"items": [
+                {"item_basic": _item_fields(itemid=base + i)} for i in range(por_pagina[page])
+            ]}
+
+        monkeypatch.setattr(scraper, "_fetch_page", fetch)
+        monkeypatch.setattr("scrapers.shopee.time.sleep", lambda s: None)
+        monkeypatch.setattr(scraper, "_local_active", False, raising=False)
+        return pedidas, scraper.search("midea", {"midea": "Marca"}, page_limit=2)
+
+    def test_pagina_de_40_pede_a_segunda(self, scraper, monkeypatch):
+        pedidas, recs = self._coletar(scraper, monkeypatch, [40, 40])
+        assert pedidas == [0, 40]  # continua do 41º, sem pular 41–60
+        assert [r["Posição Geral"] for r in recs] == list(range(1, 81))
+
+    def test_pagina_curta_encerra(self, scraper, monkeypatch):
+        pedidas, _ = self._coletar(scraper, monkeypatch, [29, 40])
+        assert pedidas == [0]
+
+    def test_limite_de_30_pede_a_segunda(self, scraper, monkeypatch):
+        pedidas, _ = self._coletar(scraper, monkeypatch, [30, 30])
+        assert pedidas == [0, 30]

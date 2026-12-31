@@ -204,7 +204,9 @@ exit /b 0
 :: manha. Sem tarefa no agendador a lista dependia de alguem lembrar: em
 :: dezembro/2026 so houve 3 dias com dado. NAO e uma tarefa propria as 09:30
 :: porque usa o MESMO Chrome da coleta das 08:00, que ainda esta rodando.
-:: Nao comeca depois das 13h (a tarde entra as 14:00). Best-effort: nao muda o
+:: Nao comeca das 14h em diante; se passar das 14:00, a tarde espera na fila do
+:: lancador (30/12/2026: a manha acabou 13:09 e a lista do dia se perdeu com o
+:: corte antigo, as 13h). Best-effort: nao muda o
 :: exit da coleta. Desligar: variavel de ambiente RAC_BESTSELLERS_POS_MANHA=0.
 :mais_vendidos
 if "%RAC_BESTSELLERS_POS_MANHA%"=="0" exit /b 0
@@ -215,7 +217,7 @@ for /f %%D in ('powershell -NoProfile -Command "[int](Get-Date).DayOfWeek" 2^>nu
 if not defined HORA_BS exit /b 0
 if "%DIA_BS%"=="0" exit /b 0
 if "%DIA_BS%"=="6" exit /b 0
-if %HORA_BS% GEQ 13 (
+if %HORA_BS% GEQ 14 (
     echo [%DATE% %TIME%] [%SLOT%] Mais Vendidos pulado: ja sao %HORA_BS%h e a tarde comeca as 14h
     exit /b 0
 )
