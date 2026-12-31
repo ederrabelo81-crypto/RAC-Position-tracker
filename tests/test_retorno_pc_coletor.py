@@ -74,7 +74,7 @@ class TestPausaDeDealers:
 
     def test_com_dado_hoje_so_volta_amanha(self):
         assert dh.separar(["Zenir"], self._estado(0), DIA) == ([], ["Zenir"])
-        assert dh.separar(["Zenir"], self._estado(0), DIA + timedelta(days=1))[1] == []
+        assert dh.separar(["Zenir"], self._estado(0), DIA + timedelta(days=1)) == (["Zenir"], [])
 
     def test_manha_perdida_e_recuperada_a_tarde(self):
         # Sem coleta de manhã, a última tentativa é de ontem: tenta todos.
@@ -249,4 +249,7 @@ class TestStatusDiarioComDealers1xDia:
         assert ("Bemol", "Tarde") not in linhas and ("Magalu", "Tarde") in linhas
 
     def test_recuperacao_a_tarde_aparece(self):
-        assert ("Bemol", "Tarde") in self._linhas({("Bemol", "Tarde"): 18})
+        from scripts import daily_status_check as ds
+        rows, _ = ds._build_report("2026-12-29", None, {("Bemol", "Tarde"): 18})
+        [bemol] = [r for r in rows if (r["platform"], r["turno"]) == ("Bemol", "Tarde")]
+        assert (bemol["count"], bemol["status"]) == (18, "PASS")

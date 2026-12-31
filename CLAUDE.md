@@ -183,7 +183,8 @@ arquivo.
 
 **Agendamento Windows (Task Scheduler) — atual (Set/2026):** três tarefas de
 coleta de oferta/posição, todas rodando a varredura completa (todas as
-plataformas + dealers, 2 páginas, todas as keywords):
+plataformas, 2 páginas, todas as keywords; dealers só 1×/dia e 1 página — ver
+"Turno longo e PC fora do ar", regra 4):
 `RAC_Local_Manha` 08:00 (Abertura), `RAC_Local_Tarde` 14:00 (Tarde) e
 `RAC_Local_Noite` 20:00 (Fechamento), cada uma com catch-up no logon dentro da
 sua janela (8–11h / 12–17h / 18–23h). Depois da coleta, cada turno roda o
