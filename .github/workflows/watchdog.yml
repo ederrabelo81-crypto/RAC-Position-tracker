@@ -100,6 +100,20 @@ jobs:
           pip install supabase python-dotenv loguru requests pandas tenacity \
                       pyarrow google-api-python-client google-auth psycopg2-binary
 
+      # Dia do CRON, não do relógio: o run atrasado que passa da meia-noite bate o
+      # ponto no dia em que foi agendado. Vazio no disparo manual.
+      - name: Dia previsto
+        id: dia
+        env:
+          CRON: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          PREVISTO=""
+          if [ -n "$CRON" ]; then
+            PREVISTO=$(python -m utils.cron_schedule "$CRON")
+          fi
+          echo "previsto=$PREVISTO" >> "$GITHUB_OUTPUT"
+
       # O vigia também bate ponto. Um monitor que morre em silêncio é pior que
       # monitor nenhum: ninguém desconfia do silêncio de quem só fala quando há
       # problema. Com a batida, a ausência do watchdog vira evento no supervisor
@@ -110,7 +124,8 @@ jobs:
           RAC_DB_DSN: ${{ secrets.RAC_DB_DSN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-        run: python -m utils.heartbeat --job gh_watchdog --status STARTED
+          PREVISTO: ${{ steps.dia.outputs.previsto }}
+        run: python -m utils.heartbeat --job gh_watchdog --status STARTED ${PREVISTO:+--data "$PREVISTO"}
 
       - name: Run daily status check
         id: check
@@ -129,12 +144,11 @@ jobs:
           GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
           GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
           # Vazio no disparo manual (que confere hoje, ou a data informada).
-          CRON: ${{ github.event.schedule }}
+          PREVISTO: ${{ steps.dia.outputs.previsto }}
         run: |
           set -euo pipefail
           ARGS=""
-          if [ -n "$CRON" ]; then
-            PREVISTO=$(python -m utils.cron_schedule "$CRON")
+          if [ -n "$PREVISTO" ]; then
             ARGS="--data $(date -d "$PREVISTO -1 day" +%F)"
           fi
           if [ -n "${{ github.event.inputs.data }}" ]; then
@@ -156,6 +170,7 @@ jobs:
           RAC_DB_DSN: ${{ secrets.RAC_DB_DSN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          PREVISTO: ${{ steps.dia.outputs.previsto }}
         run: |
           # O exit do check é diagnóstico, não fracasso da execução: o que este
           # job promete é OLHAR, e ele olhou. FAILED fica reservado para o passo
@@ -164,5 +179,5 @@ jobs:
           if [ "${{ steps.check.outcome }}" = "cancelled" ] || [ -z "${{ steps.check.outcome }}" ]; then
             STATUS=FAILED
           fi
-          python -m utils.heartbeat --job gh_watchdog --status "$STATUS" \
+          python -m utils.heartbeat --job gh_watchdog --status "$STATUS" ${PREVISTO:+--data "$PREVISTO"} \
             --detail "daily_status_check outcome=${{ steps.check.outcome }}"

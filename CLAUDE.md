@@ -5,7 +5,7 @@
 > **Stack:** Python 3.10+, Playwright, curl_cffi, BeautifulSoup, Pandas, Supabase, Streamlit  
 > **Sub-projeto:** `magalu_shopee/` — Node.js/TypeScript + Puppeteer (Shopee — fallback)  
 > **Status:** ✅ Production | PC Coletor (Windows, IP residencial) + GitHub Actions (Amazon, PriceTrack, supervisão)  
-> **Versão:** v5.7 (Out/2026) | **Última atualização:** 29 de Outubro de 2026
+> **Versão:** v5.7 (Out/2026) | **Última atualização:** 31 de Dezembro de 2026
 >
 > **Leia junto:** o `README.md` da raiz descreve o estado atual para quem chega
 > ao projeto (o que é, como instalar, como usar). Este arquivo guarda as

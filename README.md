@@ -580,7 +580,7 @@ derruba a coleta (espelho em `logs/heartbeat.jsonl`).
 | `pricetrack_discovery.yml` | **só manual** | Descoberta só leitura do export PriceTrack (relatório no resumo do run) |
 | `clima_daily.yml` | cron 05:47 BRT + manual (`backfill=true`) | Radar meteorológico → `clima_diario` |
 | `pipeline_guard.yml` | cron 06:35 / 12:35 / 22:35 BRT | Supervisor de execução (`pipeline_watch`, portão do briefing) |
-| `watchdog.yml` | cron 02:17 BRT | Validação de dado da véspera (`daily_status_check.py`) |
+| `watchdog.yml` | cron 02:17 BRT + manual | Validação de dado: a véspera no agendado; hoje, ou a data informada, no manual (`daily_status_check.py`) |
 | `collect.yml` | **só manual** | Backup de coleta (cron desligado desde Set/2026) |
 
 O cron do Actions é *best effort* e tem atrasado horas (o degrau das 00:01

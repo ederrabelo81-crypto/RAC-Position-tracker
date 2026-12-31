@@ -265,4 +265,7 @@ def test_watchdog_confere_o_dia_que_fechou():
     minuto, hora = map(int, re.search(r"cron: '(\d+) (\d+) \* \* \*'", yml).groups())
     [job] = [j for j in JOBS if j.id == "gh_watchdog"]
     assert ((hora - 3) % 24, minuto) == job.horario_brt
-    assert 'utils.cron_schedule "$CRON"' in yml and "-1 day" in yml
+    assert 'PREVISTO=$(python -m utils.cron_schedule "$CRON")' in yml
+    assert 'ARGS="--data $(date -d "$PREVISTO -1 day" +%F)"' in yml
+    # As duas batidas de ponto ficam no dia do agendamento.
+    assert yml.count('${PREVISTO:+--data "$PREVISTO"}') == 2
