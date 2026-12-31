@@ -97,7 +97,7 @@ a buy box, caro demais para a varredura do PC.
 | `collect_amazon_sellers.yml` | **08:07/14:07/20:07 + resgate :47** (3 turnos) | Coleta **Amazon-only** com buy box via PDP de cada item → `coletas` (alimenta o seller_app) | Amazon roda de IP de datacenter e a leitura de buy box é cara; isolá-la aqui deixa a varredura do PC leve. `RAC_TURNO` e `RAC_DATA` cravam o turno e o **dia** do cron (Actions atrasa — 9–13h em 07/12/2026; antes disso o run que passava da meia-noite gravava o dia seguinte). Cada turno tem um **cron de resgate 40 min depois** para o caso de o primário ser PULADO; a guarda pula o resgate quando o primário já bateu SUCCESS (nunca coleta dobrado) |
 | `collect.yml` | **só manual** (cron desligado em Set/2026) | Backup manual: Leroy, Google Shopping | O PC virou coletor das demais plataformas; o cron sairia com dois donos do mesmo dado |
 | `clima_daily.yml` | **05:47** | Radar meteorológico: Open-Meteo (últimos 10 dias + previsão de 16) → `clima_diario` + Telegram. `backfill=true` no dispatch traz o ERA5 desde 2016 (uma vez) | API gratuita sem antibot; dia perdido se recupera sozinho na rodada seguinte (job `gh_clima`, tolerante) |
-| `watchdog.yml` | 20:30 | Watchdog de **dado** (`daily_status_check.py`) — agora nos 3 turnos | — |
+| `watchdog.yml` | 02:17 (véspera) | Watchdog de **dado** (`daily_status_check.py`) — agora nos 3 turnos | — |
 | `pipeline_guard.yml` | **06:35, 12:35, 22:35** | Supervisor de **execução** + portão do briefing | — |
 
 > ⚠️ **Cron do Actions é *best effort*.** A série de agosto/2026 mostra o
@@ -137,6 +137,7 @@ haverá dois donos do mesmo `(plataforma, turno)`.
 ## 2. Quem depende de quem (e o horário que isso impõe)
 
 ```
+02:17 ── Watchdog de dado (daily_status_check) — os 3 turnos da véspera
 03:20 ┬─ PriceTrack D-1 (tentativa 1, --force)
 04:20 ├─ PriceTrack D-1 (tentativa 2, no-op se já entrou)
 05:20 ├─ PriceTrack D-1 (tentativa 3 + auto-heal de 14 dias)
@@ -146,7 +147,6 @@ haverá dois donos do mesmo `(plataforma, turno)`.
 12:35 ── Supervisor fecha a janela da manhã
 14:00 ── PC: coleta turno Tarde (todas as plataformas)
 20:00 ── PC: coleta turno Fechamento (todas as plataformas)
-20:30 ── Watchdog de dado (daily_status_check) — Abertura + Tarde
 22:35 ── Supervisor fecha a janela da noite
 ```
 
@@ -161,7 +161,7 @@ ontem**?", via `scripts/briefing_gate.py`.
 
 | Mecanismo | Pergunta | Quando | O que dispara |
 |---|---|---|---|
-| `daily_status_check.py` (watchdog.yml) | **O dado chegou?** | 20:30 | Telegram PASS/FAIL por plataforma |
+| `daily_status_check.py` (watchdog.yml) | **O dado chegou?** | 02:17 (véspera) | Telegram PASS/FAIL por plataforma |
 | `pipeline_watch.py` (pipeline_guard.yml) | **Quem prometeu rodar e não rodou?** | 06:35, 12:35, 22:35 | Telegram acionável + issue de degradação crônica (zerada ou volume degradado) |
 | `briefing_gate.py` | **O dado é de ontem mesmo?** | 06:35 (e sob demanda) | Bloqueia/carimba a publicação |
 

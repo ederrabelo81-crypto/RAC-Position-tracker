@@ -271,12 +271,14 @@ JOBS: Tuple[JobSpec, ...] = (
         nome="Watchdog diário (daily_status_check)",
         executor=EXEC_ACTIONS,
         workflow="watchdog.yml",
-        gatilho=".github/workflows/watchdog.yml (cron 23:30 UTC)",
+        gatilho=".github/workflows/watchdog.yml (cron 05:17 UTC; confere a véspera)",
         comando="python scripts/daily_status_check.py",
-        horario_brt=(20, 30),
+        horario_brt=(2, 17),
         dias=TODOS_OS_DIAS,
-        tolerancia_min=120,
-        deadline_min=300,
+        tolerancia_min=300,
+        # Vence 22:17, cobrado pelo supervisor das 22:35: em dez/2026 este cron
+        # atrasou de 10,6 a 17,4 h em 5 de 20 execuções.
+        deadline_min=1200,
         destino="alerta Telegram",
         severidade=SEV_IMPORTANTE,
         remediacao="Actions → Watchdog de Coleta → Run workflow",

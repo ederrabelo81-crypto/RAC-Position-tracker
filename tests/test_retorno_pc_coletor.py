@@ -253,3 +253,21 @@ class TestStatusDiarioComDealers1xDia:
         rows, _ = ds._build_report("2026-12-29", None, {("Bemol", "Tarde"): 18})
         [bemol] = [r for r in rows if (r["platform"], r["turno"]) == ("Bemol", "Tarde")]
         assert (bemol["count"], bemol["status"]) == (18, "PASS")
+
+
+def test_watchdog_confere_o_dia_que_fechou():
+    """Dia pelo cron, não pelo relógio, e o mesmo horário que o contrato cobra."""
+    import re
+
+    from utils.pipeline_registry import JOBS
+
+    yml = (RAIZ / ".github/workflows/watchdog.yml").read_text(encoding="utf-8")
+    minuto, hora = map(int, re.search(r"cron: '(\d+) (\d+) \* \* \*'", yml).groups())
+    [job] = [j for j in JOBS if j.id == "gh_watchdog"]
+    assert ((hora - 3) % 24, minuto) == job.horario_brt
+    assert 'PREVISTO=$(python -m utils.cron_schedule "$CRON")' in yml
+    assert 'ARGS="--data $(date -d "$PREVISTO -1 day" +%F)"' in yml
+    # As duas batidas de ponto ficam no dia do agendamento.
+    assert yml.count('${PREVISTO:+--data "$PREVISTO"}') == 2
+    # Check pulado (passo anterior quebrou) não pode virar SUCCESS no livro-razão.
+    assert "success|failure) STATUS=SUCCESS" in yml and "*) STATUS=FAILED" in yml

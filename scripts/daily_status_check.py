@@ -281,13 +281,8 @@ PLATFORM_CHANNEL: Dict[str, str] = {
 #: "ainda não rodou" e passa a ser falha.
 #:
 #: Desde Set/2026 a coleta local roda 08:00 (Abertura), 14:00 (Tarde) e 20:00
-#: (Fechamento). Os valores abaixo NÃO são "início + 30min": eles preservam o
-#: comportamento do watchdog agendado das 20:30 BRT. Àquela hora Abertura e
-#: Tarde já fecharam (podem ser julgadas), mas o Fechamento acabou de começar —
-#: seu limite fica às 21:30 justamente para que o run das 20:30 o trate como
-#: "ainda na janela" em vez de acusar um turno que mal arrancou. Encurtar o
-#: limite do Fechamento recriaria o run vermelho de toda noite que este
-#: watchdog existe para evitar.
+#: (Fechamento). Só valem para quem confere o PRÓPRIO dia (run manual): o
+#: watchdog agendado confere a véspera, com todas as janelas já fechadas.
 _TURNO_DEADLINE_BRT = {"Abertura": (10, 30), "Tarde": (14, 30), "Fechamento": (21, 30)}
 
 
@@ -297,12 +292,9 @@ def _turno_window_closed(
     """
     True se a janela de coleta do turno já fechou.
 
-    O watchdog agendado roda 20:30 BRT e avalia OS DOIS turnos — ou seja,
-    avalia "Fechamento" antes das 21:00, quando é normal e esperado que não
-    exista nenhum registro ainda. Sem esta checagem, um turno que ainda nem
-    começou seria lido como apagão total e o alerta voltaria a ser vermelho
-    todo santo dia, que é justamente o problema que este watchdog está
-    tentando resolver.
+    Quem confere o próprio dia (run manual) avalia também turnos que ainda não
+    começaram, quando é normal não haver registro. Sem esta checagem, eles
+    seriam lidos como apagão total.
 
     Args:
         turno: "Abertura" ou "Fechamento".
@@ -365,8 +357,8 @@ def _offline_channels(
     # todas as falhas críticas voltam a contar para o exit code.
     if offline and len(offline) == len(por_canal):
         if not janela_fechada:
-            # O turno ainda nem rodou (o watchdog agendado às 20:30 avalia o
-            # Fechamento das 21:00). Zero aqui é o estado correto, não apagão.
+            # O turno ainda nem rodou (conferência manual do próprio
+            # dia). Zero aqui é o estado correto, não apagão.
             logger.info(
                 f"[Watchdog] Turno '{turno}' ainda dentro da janela de coleta — "
                 "zero registros é esperado, sem escalar para crítico."
