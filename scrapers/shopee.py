@@ -64,7 +64,8 @@ _NEXT_PAGE_SELECTORS = (
     ".shopee-icon-button--right",
 )
 _NEXT_PAGE_CLICK_TIMEOUT_MS = 3_000
-# Após N keywords seguidas sem 2ª página nova, o run fica só na 1ª.
+# Após N keywords seguidas sem 2ª página nova, o run fica só na 1ª — a menos que
+# a paginação já tenha funcionado no run (aí é busca de página única).
 _MAX_NEXT_PAGE_FAILURES = 3
 _API_TIMEOUT = 12
 _RETRY_ATTEMPTS = 3
@@ -139,6 +140,7 @@ class ShopeeScraper(BaseScraper):
         self._browser_lost: bool = False
         # Keywords seguidas em que a 2ª página não trouxe item novo.
         self._next_page_failures: int = 0
+        self._next_page_worked: bool = False
 
     # ------------------------------------------------------------------
     # Context manager — modo browser local (preferido) ou sessão HTTP
@@ -331,7 +333,7 @@ class ShopeeScraper(BaseScraper):
         all_records: List[Dict[str, Any]] = []
         seen_ids: set = set()
         for page in range(page_limit):
-            if page and self._next_page_failures >= _MAX_NEXT_PAGE_FAILURES:
+            if page and self._next_page_disabled():
                 break
             url = f"{_SHOPEE_BASE}/search?keyword={quote_plus(keyword)}"
             self._captured_search = []
@@ -396,6 +398,8 @@ class ShopeeScraper(BaseScraper):
                     self._note_next_page_failure(keyword, "nenhum item novo")
                     break
                 self._next_page_failures = 0
+                if any(d.get("items") for d in captured):
+                    self._next_page_worked = True
 
             if not captured:
                 logger.warning(
@@ -481,11 +485,18 @@ class ShopeeScraper(BaseScraper):
         ids = self._item_ids(data.get("items") or [])
         return bool(ids) and len(ids & seen_ids) > len(ids) / 2
 
+    def _next_page_disabled(self) -> bool:
+        """True quando a paginação nunca funcionou no run e já falhou demais."""
+        return (
+            not self._next_page_worked
+            and self._next_page_failures >= _MAX_NEXT_PAGE_FAILURES
+        )
+
     def _note_next_page_failure(self, keyword: str, motivo: str) -> None:
         """Registra a falta da página seguinte e avisa quando o run desiste dela."""
         self._next_page_failures += 1
         logger.info(f"[{self.platform_name}] '{keyword}': só a 1ª página ({motivo}).")
-        if self._next_page_failures == _MAX_NEXT_PAGE_FAILURES:
+        if self._next_page_disabled():
             logger.warning(
                 f"[{self.platform_name}] {_MAX_NEXT_PAGE_FAILURES} buscas seguidas sem "
                 "2ª página nova — o resto do run coleta só a 1ª (seletores em "
