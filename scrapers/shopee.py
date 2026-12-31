@@ -57,6 +57,15 @@ _ITEMS_PER_PAGE = 60
 # passou a devolver no máximo 40 por página e a 2ª deixou de ser pedida (coleta
 # caiu ~60%). Página vazia já encerra a keyword logo acima.
 _MIN_ITEMS_FOR_NEXT_PAGE = _ITEMS_PER_PAGE // 2
+# Página 2+ no Chrome: o site ignora `&page=1` na URL e devolve a 1ª página de
+# novo (31/12/2026: `newest=0` nas duas), então a coleta clica em "próxima".
+_NEXT_PAGE_SELECTORS = (
+    ".shopee-mini-page-controller__next-btn",
+    ".shopee-icon-button--right",
+)
+_NEXT_PAGE_CLICK_TIMEOUT_MS = 3_000
+# Após N keywords seguidas sem 2ª página nova, o run fica só na 1ª.
+_MAX_NEXT_PAGE_FAILURES = 3
 _API_TIMEOUT = 12
 _RETRY_ATTEMPTS = 3
 # Throttle agressivo: Shopee rate-limita rápido por IP.
@@ -128,6 +137,8 @@ class ShopeeScraper(BaseScraper):
         self._xhr_page: Optional[Any] = None
         # Chrome fechou no meio da keyword (≠ bloqueio): refaz pelo HTTP.
         self._browser_lost: bool = False
+        # Keywords seguidas em que a 2ª página não trouxe item novo.
+        self._next_page_failures: int = 0
 
     # ------------------------------------------------------------------
     # Context manager — modo browser local (preferido) ou sessão HTTP
@@ -318,12 +329,18 @@ class ShopeeScraper(BaseScraper):
             lb.warmup(self._page, f"{_SHOPEE_BASE}/", host_key="shopee")
 
         all_records: List[Dict[str, Any]] = []
+        seen_ids: set = set()
         for page in range(page_limit):
-            # A URL web usa `page` 0-indexado; a API responde `newest=page*60`.
-            url = f"{_SHOPEE_BASE}/search?keyword={quote_plus(keyword)}&page={page}"
+            if page and self._next_page_failures >= _MAX_NEXT_PAGE_FAILURES:
+                break
+            url = f"{_SHOPEE_BASE}/search?keyword={quote_plus(keyword)}"
             self._captured_search = []
             try:
-                self._page.goto(url, wait_until="domcontentloaded", timeout=45_000)
+                if page == 0:
+                    self._page.goto(url, wait_until="domcontentloaded", timeout=45_000)
+                elif not self._click_next_page():
+                    self._note_next_page_failure(keyword, "botão 'próxima' não encontrado")
+                    break
             except Exception as exc:
                 if is_target_closed(exc):
                     # Chrome fechou no meio da keyword: não é bloqueio, é
@@ -335,7 +352,7 @@ class ShopeeScraper(BaseScraper):
                     self._browser_lost = True
                 else:
                     logger.warning(
-                        f"[{self.platform_name}] goto busca '{keyword}' "
+                        f"[{self.platform_name}] navegação da busca '{keyword}' "
                         f"p{page+1} falhou: {exc}"
                     )
                 break
@@ -363,6 +380,22 @@ class ShopeeScraper(BaseScraper):
                     f"p{page+1} — keyword será refeita pelo caminho HTTP"
                 )
                 break
+
+            if page:
+                # Sem página nova não é bloqueio: a 1ª já veio inteira.
+                novas = [d for d in captured if not self._is_repeated(d, seen_ids)]
+                if captured and not novas:
+                    # Pode ser resposta atrasada da 1ª: espera mais uma vez.
+                    self._captured_search = []
+                    captured = self._await_captured(timeout_s=8.0)
+                    novas = [d for d in captured if not self._is_repeated(d, seen_ids)]
+                captured = novas
+                if self._browser_lost:
+                    break
+                if not captured:
+                    self._note_next_page_failure(keyword, "nenhum item novo")
+                    break
+                self._next_page_failures = 0
 
             if not captured:
                 logger.warning(
@@ -412,6 +445,7 @@ class ShopeeScraper(BaseScraper):
 
             self._maybe_dump_hollow_parse(keyword, page, best_items, best_records)
             all_records.extend(best_records)
+            seen_ids |= self._item_ids(best_items)
             logger.info(
                 f"[{self.platform_name}] Pág {page+1}/{page_limit}: "
                 f"{len(best_records)} produtos (de {[len(d.get('items') or []) for d in captured]} "
@@ -423,6 +457,40 @@ class ShopeeScraper(BaseScraper):
             time.sleep(random.uniform(*_INTER_PAGE_DELAY))
 
         return all_records
+
+    def _click_next_page(self) -> bool:
+        """Clica em "próxima" na paginação do site; False se não há botão."""
+        for selector in _NEXT_PAGE_SELECTORS:
+            try:
+                self._page.locator(selector).first.click(
+                    timeout=_NEXT_PAGE_CLICK_TIMEOUT_MS
+                )
+                return True
+            except Exception as exc:
+                if is_target_closed(exc):
+                    raise
+        return False
+
+    def _item_ids(self, items: List[dict]) -> set:
+        """Ids de anúncio de uma resposta, em qualquer invólucro conhecido."""
+        payloads = [self._extract_item_payload(it) or {} for it in items]
+        return {p.get("itemid") or p.get("item_id") for p in payloads} - {None}
+
+    def _is_repeated(self, data: dict, seen_ids: set) -> bool:
+        """True se a maioria dos itens já veio em página anterior da keyword."""
+        ids = self._item_ids(data.get("items") or [])
+        return bool(ids) and len(ids & seen_ids) > len(ids) / 2
+
+    def _note_next_page_failure(self, keyword: str, motivo: str) -> None:
+        """Registra a falta da página seguinte e avisa quando o run desiste dela."""
+        self._next_page_failures += 1
+        logger.info(f"[{self.platform_name}] '{keyword}': só a 1ª página ({motivo}).")
+        if self._next_page_failures == _MAX_NEXT_PAGE_FAILURES:
+            logger.warning(
+                f"[{self.platform_name}] {_MAX_NEXT_PAGE_FAILURES} buscas seguidas sem "
+                "2ª página nova — o resto do run coleta só a 1ª (seletores em "
+                "_NEXT_PAGE_SELECTORS)."
+            )
 
     def _await_captured(self, timeout_s: float) -> List[dict]:
         """

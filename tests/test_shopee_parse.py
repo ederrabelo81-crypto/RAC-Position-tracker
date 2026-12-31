@@ -379,3 +379,73 @@ class TestProximaPagina:
     def test_limite_de_30_pede_a_segunda(self, scraper, monkeypatch):
         pedidas, _ = self._coletar(scraper, monkeypatch, [30, 30])
         assert pedidas == [0, 30]
+
+
+class TestProximaPaginaNoChrome:
+    """31/12/2026: `&page=1` na URL devolvia a 1ª página de novo (`newest=0`)."""
+
+    @staticmethod
+    def _montar(monkeypatch, respostas, botao=True):
+        """`respostas`: o que cada espera devolve, em ordem (listas de search_items)."""
+        s = ShopeeScraper()
+        cliques = []
+
+        class _Alvo:
+            first = property(lambda self: self)
+
+            def click(self, timeout=None):
+                if not botao:
+                    raise RuntimeError("Timeout 3000ms exceeded")
+                cliques.append(1)
+
+        class _Pagina:
+            urls = []
+            mouse = type("M", (), {"wheel": lambda self, x, y: None})()
+
+            def goto(self, url, **_):
+                self.urls.append(url)
+
+            def locator(self, _sel):
+                return _Alvo()
+
+        s._page = _Pagina()
+        s._page.urls = []
+        fila = list(respostas)
+        monkeypatch.setattr(s, "_await_captured", lambda timeout_s: fila.pop(0) if fila else [])
+        monkeypatch.setattr("scrapers.shopee.time.sleep", lambda _s: None)
+        return s, cliques
+
+    @staticmethod
+    def _resp(inicio, n=40):
+        return {"items": [
+            {"item_basic": _item_fields(itemid=i, name=f"Ar Split {i}")}
+            for i in range(inicio, inicio + n)
+        ]}
+
+    def test_clica_e_junta_a_segunda_pagina(self, monkeypatch):
+        s, cliques = self._montar(monkeypatch, [[self._resp(1)], [self._resp(41)]])
+        regs = s._search_via_browser("ar", {}, 2)
+        assert [r["Posição Geral"] for r in regs] == list(range(1, 81))
+        assert len(cliques) == 1 and len(s._page.urls) == 1
+
+    def test_pagina_repetida_e_descartada(self, monkeypatch):
+        s, _ = self._montar(monkeypatch, [[self._resp(1)]] * 3)
+        assert len(s._search_via_browser("ar", {}, 2)) == 40
+        assert s._hard_blocked is False and s._next_page_failures == 1
+
+    def test_resposta_atrasada_da_primeira_nao_esconde_a_segunda(self, monkeypatch):
+        s, _ = self._montar(
+            monkeypatch, [[self._resp(1)], [self._resp(1)], [self._resp(41)]]
+        )
+        assert len(s._search_via_browser("ar", {}, 2)) == 80
+
+    def test_segunda_pagina_vazia_e_fim_de_resultado(self, monkeypatch):
+        s, _ = self._montar(monkeypatch, [[self._resp(1)], [{"items": []}]])
+        assert len(s._search_via_browser("ar", {}, 2)) == 40
+        assert s._next_page_failures == 0 and s._hard_blocked is False
+
+    def test_sem_botao_desiste_apos_tres_buscas(self, monkeypatch):
+        s, _ = self._montar(monkeypatch, [[self._resp(1)]] * 4, botao=False)
+        for _ in range(4):
+            assert len(s._search_via_browser("ar", {}, 2)) == 40
+        assert s._next_page_failures == 3 and s._hard_blocked is False
