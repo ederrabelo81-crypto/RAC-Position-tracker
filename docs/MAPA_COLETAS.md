@@ -39,8 +39,8 @@ a buy box, caro demais para a varredura do PC.
 | Tarefa | Horário | Turno | Coleta |
 |---|---|---|---|
 | `RAC_Local_Manha` | 08:00 + catch-up no logon | Abertura | **ML, Magalu, Casas Bahia, Google Shopping, Leroy, Shopee, dealers** (Amazon → Actions) |
-| `RAC_Local_Tarde` | 14:00 + catch-up no logon | Tarde | as mesmas |
-| `RAC_Local_Noite` | 20:00 + catch-up no logon | Fechamento | as mesmas |
+| `RAC_Local_Tarde` | 14:00 + catch-up no logon | Tarde | as mesmas, sem dealers (1×/dia: só quem não trouxe linha de manhã) |
+| `RAC_Local_Noite` | 20:00 + catch-up no logon | Fechamento | as mesmas, sem dealers (idem) |
 
 > As janelas — manhã 8–11h, tarde 12–17h, noite 18–23h — são guardadas pelo
 > próprio `local_scheduled_collect.bat`: fora delas a tarefa **pula** em vez de

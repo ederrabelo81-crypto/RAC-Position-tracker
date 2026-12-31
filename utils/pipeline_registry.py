@@ -479,7 +479,8 @@ JOBS: Tuple[JobSpec, ...] = (
             # ler a buy box (seller_app). Um turno = um dono, então ela não pode
             # constar nas duas máquinas.
             "Mercado Livre", "Magalu", "Casas Bahia",
-            "Google Shopping", "Leroy Merlin", "Shopee", "dealers",
+            "Google Shopping", "Leroy Merlin", "Shopee",
+            # dealers: 1×/dia, cobrados da manhã (utils/dealer_health.py).
         ),
         severidade=SEV_IMPORTANTE,
         remediacao="PowerShell -ExecutionPolicy Bypass -File scripts\\check_local_scheduler.ps1",
@@ -502,7 +503,8 @@ JOBS: Tuple[JobSpec, ...] = (
             # ler a buy box (seller_app). Um turno = um dono, então ela não pode
             # constar nas duas máquinas.
             "Mercado Livre", "Magalu", "Casas Bahia",
-            "Google Shopping", "Leroy Merlin", "Shopee", "dealers",
+            "Google Shopping", "Leroy Merlin", "Shopee",
+            # dealers: 1×/dia, cobrados da manhã (utils/dealer_health.py).
         ),
         severidade=SEV_IMPORTANTE,
         remediacao="PowerShell -ExecutionPolicy Bypass -File scripts\\check_local_scheduler.ps1",

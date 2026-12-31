@@ -11,7 +11,13 @@ ninguém perceberia quando o site voltasse a responder.
 
 A regra: depois de ``LIMITE_ZEROS`` tentativas seguidas sem linha, o dealer
 passa a ser tentado **uma vez por dia** (no primeiro turno que rodar) em vez de
-três. A primeira tentativa com dado zera a contagem e ele volta ao normal.
+três. A primeira tentativa com dado zera a contagem.
+
+**Dealer com dado também é coletado uma vez por dia** (31/12/2026, decisão do
+mantenedor): a vitrine de loja própria não tem disputa de buy box, e o bloco
+custava ~25 min por turno. O primeiro turno do dia coleta; os seguintes só
+tentam quem ainda não trouxe linha hoje. Assim, manhã perdida com o PC desligado
+é recuperada à tarde, sem agenda própria.
 
 O estado mora em ``data/dealer_health.json``, só na máquina que coleta. Vale
 apenas em run agendado (``RAC_JOB_ID``): `python main.py --platforms dealers` na
@@ -80,7 +86,9 @@ def salvar(estado: Estado, arquivo: Path = ARQUIVO) -> None:
 def separar(
     dealers: Iterable[str], estado: Estado, dia: date
 ) -> Tuple[List[str], List[str]]:
-    """Divide os dealers entre os que rodam agora e os em pausa neste turno.
+    """Divide os dealers entre os que rodam agora e os pulados neste turno.
+
+    Pula quem, HOJE, já trouxe dado ou é crônico e já foi tentado.
 
     Args:
         dealers: Dealers ativos, na ordem de coleta.
@@ -88,14 +96,15 @@ def separar(
         dia: Dia da coleta.
 
     Returns:
-        (a tentar, em pausa), ambos na ordem recebida.
+        (a tentar, pulados), ambos na ordem recebida.
     """
     tentar: List[str] = []
     pausados: List[str] = []
     for nome in dealers:
         reg = estado.get(nome, {})
-        cronico = reg.get("zeros", 0) >= LIMITE_ZEROS
-        if cronico and reg.get("ultima_tentativa") == dia.isoformat():
+        tentado_hoje = reg.get("ultima_tentativa") == dia.isoformat()
+        zeros = reg.get("zeros", 0)
+        if tentado_hoje and (zeros == 0 or zeros >= LIMITE_ZEROS):
             pausados.append(nome)
         else:
             tentar.append(nome)

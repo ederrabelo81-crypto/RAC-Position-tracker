@@ -97,16 +97,18 @@ class TestDivisaoDeTrabalho:
         assert dono.executor == EXEC_ACTIONS
         assert dono.id == f"gh_amazon_{turno.lower()}"
 
-    @pytest.mark.parametrize("turno", ["Abertura", "Tarde", "Fechamento"])
-    def test_dealers_tem_dono_e_e_o_pc_local(self, turno):
+    def test_dealers_tem_dono_so_na_manha(self):
         """Dealers voltaram ao foco e são coletados localmente (IP residencial).
 
         O ponto cego que motivou o registro (dealers órfãos quando a VM parou)
-        continua fechado: agora eles têm dono explícito em cada turno.
+        continua fechado: coletados 1×/dia, são cobrados da manhã — cobrar à
+        tarde e à noite geraria alarme falso todo dia.
         """
-        dono = dono_da_plataforma("dealers", turno)
+        dono = dono_da_plataforma("dealers", "Abertura")
         assert dono is not None
         assert dono.executor == EXEC_LOCAL
+        for turno in ("Tarde", "Fechamento"):
+            assert dono_da_plataforma("dealers", turno) is None
 
     def test_toda_plataforma_ativa_do_config_tem_dono(self):
         """Ligar uma plataforma no config sem dar dono a ela reprova aqui."""

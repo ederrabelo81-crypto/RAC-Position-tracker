@@ -921,13 +921,19 @@ def _build_report(
     offline_vistos: set = set()
 
     for turno in turnos:
+        # Dealers são coletados 1×/dia, na manhã (utils/dealer_health.py): nos
+        # outros turnos só entram se trouxeram linha (recuperação da manhã).
+        esperadas = [
+            p for p in expected
+            if turno == "Abertura" or not _is_dealer(p) or counts.get((p, turno), 0)
+        ]
         offline = _offline_channels(
-            counts, turno, expected,
+            counts, turno, esperadas,
             janela_fechada=_turno_window_closed(turno, data_str),
         )
         offline_vistos |= offline
 
-        for platform in expected:
+        for platform in esperadas:
             count = counts.get((platform, turno), 0)
             status, desc, critical = _evaluate(platform, turno, count)
 
