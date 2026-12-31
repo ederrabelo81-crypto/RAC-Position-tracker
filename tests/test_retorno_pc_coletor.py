@@ -269,3 +269,5 @@ def test_watchdog_confere_o_dia_que_fechou():
     assert 'ARGS="--data $(date -d "$PREVISTO -1 day" +%F)"' in yml
     # As duas batidas de ponto ficam no dia do agendamento.
     assert yml.count('${PREVISTO:+--data "$PREVISTO"}') == 2
+    # Check pulado (passo anterior quebrou) não pode virar SUCCESS no livro-razão.
+    assert "success|failure) STATUS=SUCCESS" in yml and "*) STATUS=FAILED" in yml

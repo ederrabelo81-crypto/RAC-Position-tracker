@@ -174,10 +174,10 @@ jobs:
         run: |
           # O exit do check é diagnóstico, não fracasso da execução: o que este
           # job promete é OLHAR, e ele olhou. FAILED fica reservado para o passo
-          # não ter concluído.
-          STATUS=SUCCESS
-          if [ "${{ steps.check.outcome }}" = "cancelled" ] || [ -z "${{ steps.check.outcome }}" ]; then
-            STATUS=FAILED
-          fi
+          # não ter concluído — `skipped` é um passo anterior que quebrou.
+          case "${{ steps.check.outcome }}" in
+            success|failure) STATUS=SUCCESS ;;
+            *) STATUS=FAILED ;;
+          esac
           python -m utils.heartbeat --job gh_watchdog --status "$STATUS" ${PREVISTO:+--data "$PREVISTO"} \
             --detail "daily_status_check outcome=${{ steps.check.outcome }}"

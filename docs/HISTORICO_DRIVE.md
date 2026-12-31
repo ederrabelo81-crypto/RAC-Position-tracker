@@ -182,7 +182,7 @@ CSVs reimportar.
 ### Verificação diária (automática)
 
 O watchdog (`.github/workflows/watchdog.yml`, 02:17 BRT, sobre a véspera) checa o frio junto com
-o Supabase e alerta no Telegram:
+o Supabase e alerta no Telegram. À mão, sem `--data`, o script confere hoje:
 
 ```bash
 python scripts/daily_status_check.py --no-notify   # roda a checagem à mão
