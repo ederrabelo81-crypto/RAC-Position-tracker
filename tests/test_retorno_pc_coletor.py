@@ -72,6 +72,15 @@ class TestPausaDeDealers:
     def test_abaixo_do_limite_nunca_pausa(self):
         assert dh.separar(["Zenir"], self._estado(dh.LIMITE_ZEROS - 1), DIA)[1] == []
 
+    def test_com_dado_hoje_so_volta_amanha(self):
+        assert dh.separar(["Zenir"], self._estado(0), DIA) == ([], ["Zenir"])
+        assert dh.separar(["Zenir"], self._estado(0), DIA + timedelta(days=1)) == (["Zenir"], [])
+
+    def test_manha_perdida_e_recuperada_a_tarde(self):
+        # Sem coleta de manhã, a última tentativa é de ontem: tenta todos.
+        ontem = self._estado(0, DIA - timedelta(days=1))
+        assert dh.separar(["Zenir", "Dufrio"], ontem, DIA)[0] == ["Zenir", "Dufrio"]
+
     def test_dado_zera_a_contagem(self):
         novo = dh.registrar(self._estado(9), ["Zenir", "Dufrio"], {"Zenir"}, DIA)
         assert novo["Zenir"]["zeros"] == 0 and novo["Dufrio"]["zeros"] == 1
@@ -226,3 +235,21 @@ def test_nuvem_materializa_antes_de_podar():
 def test_bat_do_turno_continua_crlf():
     bruto = (RAIZ / "scripts/local_scheduled_collect.bat").read_bytes()
     assert bruto.count(b"\n") == bruto.count(b"\r\n") > 0
+
+
+class TestStatusDiarioComDealers1xDia:
+    def _linhas(self, counts):
+        from scripts import daily_status_check as ds
+        rows, _ = ds._build_report("2026-12-29", None, counts)
+        return {(r["platform"], r["turno"]) for r in rows}
+
+    def test_dealer_so_e_cobrado_de_manha(self):
+        linhas = self._linhas({})
+        assert ("Bemol", "Abertura") in linhas
+        assert ("Bemol", "Tarde") not in linhas and ("Magalu", "Tarde") in linhas
+
+    def test_recuperacao_a_tarde_aparece(self):
+        from scripts import daily_status_check as ds
+        rows, _ = ds._build_report("2026-12-29", None, {("Bemol", "Tarde"): 18})
+        [bemol] = [r for r in rows if (r["platform"], r["turno"]) == ("Bemol", "Tarde")]
+        assert (bemol["count"], bemol["status"]) == (18, "PASS")

@@ -37,6 +37,10 @@ from utils.text import parse_price, parse_rating, parse_review_count, parse_pric
 # Dealer-specific configs with enhanced handling for problematic sites
 # ---------------------------------------------------------------------------
 
+# Ordem "mais vendidos" (31/12/2026): só onde o site OBEDECE ao parâmetro —
+# conferido comparando a lista com e sem ele (Belmicro, FrioPecas, Bemol, Fujioka;
+# Climario já usava). WebContinental, PoloAr e GBarbosa ignoram e seguem na ordem
+# da loja. Não acrescente `order=` sem repetir essa comparação.
 DEALER_CONFIGS: Dict[str, Dict] = {
     "Frigelar": {
         # FIX PROBLEMA #1: Oracle Commerce Cloud (SPA) - requer validação de CEP/sessão
@@ -95,6 +99,7 @@ DEALER_CONFIGS: Dict[str, Dict] = {
         "url": (
             "https://www.belmicro.com.br/climatizacao/ar-condicionado-split"
             "?initialMap=c&initialQuery=climatizacao&map=category-1,category-2"
+            "&order=OrderByTopSaleDESC"
         ),
         "pagination": "vtex",
         "max_pages":  5,
@@ -113,7 +118,8 @@ DEALER_CONFIGS: Dict[str, Dict] = {
             "https://www.friopecas.com.br/ar-condicionado"
             "?initialMap=c&initialQuery=ar-condicionado"
             "&map=category-1,category-2"
-            "&query=/ar-condicionado/ar-condicionado-split-inverter&searchState"
+            "&query=/ar-condicionado/ar-condicionado-split-inverter"
+            "&order=OrderByTopSaleDESC&searchState"
         ),
         "pagination": "vtex",
         "max_pages":  5,
@@ -305,6 +311,7 @@ DEALER_CONFIGS: Dict[str, Dict] = {
             "https://www.bemol.com.br/ar-e-ventilacao/ar-condicionado/ar-condicionado-split"
             "?initialMap=c&initialQuery=ar-e-ventilacao"
             "&map=category-1,category-2,category-3"
+            "&order=OrderByTopSaleDESC"
         ),
         "pagination":    "vtex",
         "max_pages":     5,
@@ -381,7 +388,10 @@ DEALER_CONFIGS: Dict[str, Dict] = {
         # (URLs de produto terminam em `/p`, padrão clássico VTEX).
         # Domínio real é fujioka.com.br — a entrada anterior usava o typo
         # `fijioka.com.br`, que não resolve.
-        "url": "https://www.fujioka.com.br/eletrodomesticos/ar-condicionado",
+        "url": (
+            "https://www.fujioka.com.br/eletrodomesticos/ar-condicionado"
+            "?order=OrderByTopSaleDESC"
+        ),
         "pagination": "vtex",
         "max_pages":  5,
         "prefer_jsonld": True,

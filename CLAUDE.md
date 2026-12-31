@@ -183,7 +183,8 @@ arquivo.
 
 **Agendamento Windows (Task Scheduler) — atual (Set/2026):** três tarefas de
 coleta de oferta/posição, todas rodando a varredura completa (todas as
-plataformas + dealers, 2 páginas, todas as keywords):
+plataformas, 2 páginas, todas as keywords; dealers só 1×/dia e 1 página — ver
+"Turno longo e PC fora do ar", regra 4):
 `RAC_Local_Manha` 08:00 (Abertura), `RAC_Local_Tarde` 14:00 (Tarde) e
 `RAC_Local_Noite` 20:00 (Fechamento), cada uma com catch-up no logon dentro da
 sua janela (8–11h / 12–17h / 18–23h). Depois da coleta, cada turno roda o
@@ -318,10 +319,14 @@ Roteiro de retorno: `docs/RETORNO_PC_COLETOR.md`. O PC ficou desligado de 17 a
 3. **A poda tem reserva na nuvem:** `manutencao_banco.yml` (10:23 BRT) roda C e D
    só se faltar SUCCESS do fato ou da poda de ontem para cá (`forcar=true` no
    disparo manual ignora a guarda).
-4. **Dealer cronicamente zerado é tentado 1×/dia** (`utils/dealer_health.py`: 6
+4. **Dealers: 1×/dia, 1ª página** (31/12/2026). O primeiro turno do dia coleta; os
+   seguintes só tentam quem ainda não trouxe linha hoje (manhã perdida se recupera à
+   tarde). O contrato cobra dealers só da manhã. Ordem "mais vendidos" só onde o site
+   obedece ao parâmetro (nota em `DEALER_CONFIGS`). Run manual ignora a regra.
+   **Dealer cronicamente zerado também é tentado 1×/dia** (`utils/dealer_health.py`: 6
    tentativas seguidas sem linha; `RAC_DEALER_PAUSA=0` desliga). Só em run agendado
    (`RAC_JOB_ID`); turno em que nenhum dealer trouxe dado não conta. Pulado, entra
-   em `EM PAUSA: N dealers` no `detail` (nomes no log); tentado e vazio, em `ZERADAS`.
+   em `PULADOS HOJE: N dealers` no `detail` (nomes no log); tentado e vazio, em `ZERADAS`.
 5. **Amazon no horário:** `scripts/disparar_amazon.py` faz `workflow_dispatch` no
    início do turno (exige `RAC_GH_PAT` no `.env` do PC); o cron é a reserva.
 6. **Mais Vendidos** roda encadeado à manhã (estágio E, dia útil), não em tarefa

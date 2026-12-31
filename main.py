@@ -760,12 +760,20 @@ def _coletar() -> int:
             _dealers_do_turno(_RUN_DATA_REF)
             if scraper_cls is DealerScraper else keywords_map
         )
+        paginas = args.pages
+        if scraper_cls is DealerScraper:
+            if not effective_map["Dealers"]:
+                logger.info("[Dealers] Todos já resolvidos hoje — bloco pulado.")
+                continue
+            # Run agendado: só a 1ª página da vitrine (31/12/2026).
+            if os.getenv("RAC_JOB_ID", "").strip():
+                paginas = 1
 
         try:
             records = _run_scraper(
                 scraper_cls=scraper_cls,
                 keywords_map=effective_map,
-                page_limit=args.pages,
+                page_limit=paginas,
                 headless=args.headless,
                 priority_filter=args.priority,
             )
@@ -1042,13 +1050,13 @@ def _coletar() -> int:
 # Sem RAC_JOB_ID a função é no-op: rodar `python main.py` na mão não deve sujar
 # o livro-razão com execuções que ninguém agendou nem vai cobrar.
 
-#: Dealers pulados neste run por estarem cronicamente zerados e já tentados
-#: hoje (`utils/dealer_health.py`). Saem de ``ZERADAS`` — não foram olhados.
+#: Dealers pulados neste run: já trouxeram dado hoje, ou estão cronicamente
+#: zerados e já foram tentados hoje (`utils/dealer_health.py`). Saem de ``ZERADAS`` — não foram olhados.
 _DEALERS_EM_PAUSA: List[str] = []
 
 
 def _dealers_do_turno(dia: date) -> Dict[str, List[str]]:
-    """Mapa de dealers deste run, sem os crônicos já tentados hoje."""
+    """Mapa de dealers deste run, sem os já resolvidos hoje (com dado ou crônicos)."""
     from utils import dealer_health
 
     if not dealer_health.pausa_ligada():
@@ -1059,8 +1067,8 @@ def _dealers_do_turno(dia: date) -> Dict[str, List[str]]:
     _DEALERS_EM_PAUSA.extend(pausados)
     if pausados:
         logger.info(
-            f"[Dealers] {len(pausados)} em pausa neste turno (zerados há "
-            f"{dealer_health.LIMITE_ZEROS}+ tentativas, já tentados hoje): "
+            f"[Dealers] {len(pausados)} pulados neste turno (já coletados hoje, ou "
+            f"zerados há {dealer_health.LIMITE_ZEROS}+ tentativas e já tentados hoje): "
             + ", ".join(pausados)
         )
     return {"Dealers": tentar}
@@ -1170,7 +1178,7 @@ def _bater_ponto(
             partes.append(detalhe)
         # Só a quantidade (os nomes vão para o log): curto, cabe antes do corte.
         if registros is not None and _DEALERS_EM_PAUSA:
-            partes.append(f"EM PAUSA: {len(_DEALERS_EM_PAUSA)} dealers")
+            partes.append(f"PULADOS HOJE: {len(_DEALERS_EM_PAUSA)} dealers")
         # Por ÚLTIMO: o detail é cortado em 1000 caracteres (heartbeat.bater) e
         # com os dealers nomeados a lista pode passar de 200. Cortar o fim da
         # lista é aceitável; cortar a evidência do scraper ("ML: ... sessão:

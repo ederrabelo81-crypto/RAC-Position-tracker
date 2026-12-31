@@ -51,7 +51,8 @@ falta SUCCESS do fato ou da poda de ontem para cá.
 - Leroy e dealers da manhã gravados como `Abertura` mesmo depois das 12h.
 - `seller_offer_daily` com Amazon de 17/12 em diante.
 - `local_bestsellers` com batida após a manhã (dia útil).
-- `EM PAUSA: N dealers` no `detail` só a partir do 3º dia (6 tentativas zeradas seguidas).
+- `PULADOS HOJE: N dealers` no `detail` da tarde e da noite: já resolvidos de manhã — com dado, ou crônicos
+  tentados sem linha (1×/dia). Os nomes estão no log.
 
 ## Ressalva sobre o histórico de 09/11 a 16/12/2026
 
