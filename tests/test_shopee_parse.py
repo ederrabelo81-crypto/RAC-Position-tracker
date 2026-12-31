@@ -449,3 +449,13 @@ class TestProximaPaginaNoChrome:
         for _ in range(4):
             assert len(s._search_via_browser("ar", {}, 2)) == 40
         assert s._next_page_failures == 3 and s._hard_blocked is False
+
+    def test_busca_de_pagina_unica_nao_desliga_quem_ja_paginou(self, monkeypatch):
+        repetida = [[self._resp(1)]] * 3
+        s, _ = self._montar(
+            monkeypatch,
+            [[self._resp(1)], [self._resp(41)], *repetida * 3,
+             [self._resp(1)], [self._resp(41)]],
+        )
+        totais = [len(s._search_via_browser("ar", {}, 2)) for _ in range(5)]
+        assert totais == [80, 40, 40, 40, 80]
