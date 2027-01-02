@@ -638,6 +638,8 @@ def _turno_do_inicio() -> Iterator[None]:
 
 def main() -> int:
     """Executa a coleta com turno e dia cravados no início (ver `_coletar`)."""
+    from utils.keep_awake import manter_acordado
+    manter_acordado()
     with _turno_do_inicio():
         return _coletar()
 

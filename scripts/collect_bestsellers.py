@@ -488,6 +488,8 @@ def _parse_args(argv=None) -> argparse.Namespace:
 def main(argv=None) -> int:
     args = _parse_args(argv)
     _configurar_log(args.log_level)
+    from utils.keep_awake import manter_acordado
+    manter_acordado()
 
     if args.importar_xlsx:
         return executar_import(args)
