@@ -65,13 +65,20 @@ _NEXT_PAGE_SELECTORS = (
 )
 _NEXT_PAGE_CLICK_TIMEOUT_MS = 3_000
 # Elementos com cara de paginação, para o log dizer o que a página oferece
-# quando os seletores acima falham (só a tag: sem nome de conta nem produto).
+# quando os seletores acima falham (tag, classe e estado: nunca texto, link ou rótulo).
 _PAGINATION_PROBE_JS = """() => {
   const rx = /page|pagin|next|arrow|right/i;
   return [...document.querySelectorAll('nav, button, a')]
     .filter(e => rx.test(`${e.className} ${e.getAttribute('aria-label') || ''}`))
     .slice(-12)
-    .map(e => e.cloneNode(false).outerHTML.replace(/ href="[^"]*"/, '').slice(0, 160));
+    .map(e => {
+      const r = e.getBoundingClientRect();
+      const visivel = r.width > 0 && r.height > 0
+        && getComputedStyle(e).visibility !== 'hidden';
+      const classe = (e.getAttribute('class') || '').slice(0, 120);
+      return `${e.tagName.toLowerCase()}.${classe}`
+        + (visivel ? '' : ' [oculto]') + (e.disabled ? ' [desabilitado]' : '');
+    });
 }"""
 # Após N keywords seguidas sem 2ª página nova, o run fica só na 1ª — a menos que
 # a paginação já tenha funcionado no run (aí é busca de página única).
@@ -477,7 +484,12 @@ class ShopeeScraper(BaseScraper):
         """Clica em "próxima" na paginação do site; False se não há botão."""
         # O rodapé da lista, onde fica a paginação, pode só montar após rolar.
         for _ in range(5):
-            self._page.mouse.wheel(0, 1200)
+            try:
+                self._page.mouse.wheel(0, 1200)
+            except Exception as exc:
+                if is_target_closed(exc):
+                    raise
+                break
             time.sleep(0.3)
         for selector in _NEXT_PAGE_SELECTORS:
             try:

@@ -11,6 +11,7 @@ seja detectada (dump) em vez de virar coleta silenciosamente vazia.
 Rode: pytest tests/test_shopee_parse.py
 """
 import pytest
+from loguru import logger
 
 from scrapers.shopee import ShopeeScraper
 
@@ -463,9 +464,23 @@ class TestProximaPaginaNoChrome:
     def test_ao_desistir_registra_a_paginacao_e_nao_espera_mais(self, monkeypatch):
         s, _ = self._montar(monkeypatch, [[self._resp(1)]] * 4, botao=False)
         sondas, esperas = [], []
-        s._page.evaluate = lambda js: sondas.append(js) or ["<button class='next'>"]
+        s._page.evaluate = lambda js: sondas.append(js) or ["button.x-next"]
+        avisos = []
+        destino = logger.add(avisos.append, level="WARNING")
         monkeypatch.setattr("scrapers.shopee.random.uniform", lambda a, b: esperas.append(a) or 0)
         for _ in range(4):
             s._search_via_browser("ar", {}, 2)
+        logger.remove(destino)
         assert len(sondas) == 1
+        assert sum("button.x-next" in a for a in avisos) == 1
         assert esperas.count(3.0) == 3, "a 4ª busca não deve esperar pela 2ª página"
+
+    def test_falha_ao_rolar_nao_impede_o_clique(self, monkeypatch):
+        s, cliques = self._montar(monkeypatch, [[self._resp(1)], [self._resp(41)]])
+
+        def _falha(_self, _x, _y):
+            raise RuntimeError("wheel indisponível")
+
+        s._page.mouse = type("M", (), {"wheel": _falha})()
+        assert len(s._search_via_browser("ar", {}, 2)) == 80
+        assert len(cliques) == 1
