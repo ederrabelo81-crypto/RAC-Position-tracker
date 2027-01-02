@@ -334,9 +334,10 @@ Roteiro de retorno: `docs/RETORNO_PC_COLETOR.md`. O PC ficou desligado de 17 a
    manhã falhar ou terminar às 14h ou depois. Só roda de novo junto com uma manhã
    refeita dentro da janela; se ele próprio falhar, não há nova tentativa no dia.
    O supervisor cobra a ausência mesmo com `RAC_BESTSELLERS_POS_MANHA=0` (o Actions não vê o PC).
-7. **O PC não dorme no meio do turno** (`utils/keep_awake.py`): em 01/01/2027 ele
+7. **O turno pede ao Windows para não dormir** (`utils/keep_awake.py`): em 01/01/2027 ele
    suspendeu às 13:08, entre o CSV e o upload, e acordou às 15:54. Todo programa
-   dos estágios B–E chama `manter_acordado()`. Não cobre tampa fechada nem botão de
+   dos estágios B–E chama `manter_acordado()`; se o Windows recusar, sai aviso
+   `[Energia]` no log e a coleta segue. Não cobre tampa fechada nem botão de
    energia: no PC, `powercfg /change standby-timeout-ac 0`.
 
 ---
