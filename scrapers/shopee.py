@@ -64,6 +64,15 @@ _NEXT_PAGE_SELECTORS = (
     ".shopee-icon-button--right",
 )
 _NEXT_PAGE_CLICK_TIMEOUT_MS = 3_000
+# Elementos com cara de paginação, para o log dizer o que a página oferece
+# quando os seletores acima falham (só a tag: sem nome de conta nem produto).
+_PAGINATION_PROBE_JS = """() => {
+  const rx = /page|pagin|next|arrow|right/i;
+  return [...document.querySelectorAll('nav, button, a')]
+    .filter(e => rx.test(`${e.className} ${e.getAttribute('aria-label') || ''}`))
+    .slice(-12)
+    .map(e => e.cloneNode(false).outerHTML.replace(/ href="[^"]*"/, '').slice(0, 160));
+}"""
 # Após N keywords seguidas sem 2ª página nova, o run fica só na 1ª — a menos que
 # a paginação já tenha funcionado no run (aí é busca de página única).
 _MAX_NEXT_PAGE_FAILURES = 3
@@ -458,12 +467,18 @@ class ShopeeScraper(BaseScraper):
 
             if len(best_items) < _MIN_ITEMS_FOR_NEXT_PAGE:
                 break
+            if page + 1 >= page_limit or self._next_page_disabled():
+                break
             time.sleep(random.uniform(*_INTER_PAGE_DELAY))
 
         return all_records
 
     def _click_next_page(self) -> bool:
         """Clica em "próxima" na paginação do site; False se não há botão."""
+        # O rodapé da lista, onde fica a paginação, pode só montar após rolar.
+        for _ in range(5):
+            self._page.mouse.wheel(0, 1200)
+            time.sleep(0.3)
         for selector in _NEXT_PAGE_SELECTORS:
             try:
                 self._page.locator(selector).first.click(
@@ -502,6 +517,11 @@ class ShopeeScraper(BaseScraper):
                 "2ª página nova — o resto do run coleta só a 1ª (seletores em "
                 "_NEXT_PAGE_SELECTORS)."
             )
+            try:
+                achados = self._page.evaluate(_PAGINATION_PROBE_JS)
+                logger.warning(f"[{self.platform_name}] Paginação na tela: {achados}")
+            except Exception as exc:
+                logger.debug(f"[{self.platform_name}] sonda de paginação falhou: {exc}")
 
     def _await_captured(self, timeout_s: float) -> List[dict]:
         """

@@ -459,3 +459,13 @@ class TestProximaPaginaNoChrome:
         )
         totais = [len(s._search_via_browser("ar", {}, 2)) for _ in range(5)]
         assert totais == [80, 40, 40, 40, 80]
+
+    def test_ao_desistir_registra_a_paginacao_e_nao_espera_mais(self, monkeypatch):
+        s, _ = self._montar(monkeypatch, [[self._resp(1)]] * 4, botao=False)
+        sondas, esperas = [], []
+        s._page.evaluate = lambda js: sondas.append(js) or ["<button class='next'>"]
+        monkeypatch.setattr("scrapers.shopee.random.uniform", lambda a, b: esperas.append(a) or 0)
+        for _ in range(4):
+            s._search_via_browser("ar", {}, 2)
+        assert len(sondas) == 1
+        assert esperas.count(3.0) == 3, "a 4ª busca não deve esperar pela 2ª página"
