@@ -127,6 +127,8 @@ def main() -> None:
         help="Valida e loga sem enviar dados ao Supabase.",
     )
     args = parser.parse_args()
+    from utils.keep_awake import manter_acordado
+    manter_acordado()
 
     # Curinga vindo do PowerShell/cmd chega literal (só o bash expande antes).
     paths, sem_match = expand_paths(args.csv_files)

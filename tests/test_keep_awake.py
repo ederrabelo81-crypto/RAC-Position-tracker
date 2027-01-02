@@ -34,14 +34,18 @@ def test_falha_nao_derruba(windows, monkeypatch):
 
 
 def test_recusa_do_windows_e_informada(windows, monkeypatch):
+    avisos = []
     monkeypatch.setattr(ka, "_definir_estado", lambda _f: False)
+    monkeypatch.setattr(ka.logger, "warning", avisos.append)
     assert ka.manter_acordado() is False
+    assert "recusou" in avisos[0]
     assert windows[1] == []
 
 
-def test_fora_do_windows_nao_faz_nada(monkeypatch):
+def test_fora_do_windows_nao_faz_nada(windows, monkeypatch):
     monkeypatch.setattr(ka.sys, "platform", "linux")
     assert ka.manter_acordado() is False
+    assert windows == ([], [])
 
 
 @pytest.mark.skipif(ka.sys.platform != "win32", reason="API só existe no Windows")
@@ -51,6 +55,7 @@ def test_api_real_do_windows():
 
 @pytest.mark.parametrize("programa", [
     "main.py",
+    "scripts/upload_csv.py",
     "scripts/collect_bestsellers.py",
     "scripts/build_seller_offer_daily.py",
     "scripts/history_cli.py",
