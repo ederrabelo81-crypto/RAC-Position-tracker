@@ -77,4 +77,4 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pytest loguru
-      - run: pytest tests/test_launcher_windows.py tests/test_keep_awake.py -q --noconftest -p no:cacheprovider
+      - run: python -m pytest tests/test_launcher_windows.py tests/test_keep_awake.py -q --noconftest -p no:cacheprovider
