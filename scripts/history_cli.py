@@ -868,6 +868,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = build_parser().parse_args()
+    from utils.keep_awake import manter_acordado
+    manter_acordado()
     return args.func(args)
 
 

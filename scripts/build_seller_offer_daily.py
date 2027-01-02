@@ -295,6 +295,8 @@ def main() -> None:
         help="Bate ponto no livro-razão (job local_seller_fact) — usar no "
              "agendamento, para que a ausência do build vire alarme.")
     args = parser.parse_args()
+    from utils.keep_awake import manter_acordado
+    manter_acordado()
 
     client = _cliente()
 
